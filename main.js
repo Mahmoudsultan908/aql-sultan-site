@@ -13291,6 +13291,140 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4e3);
   }
+  function ImportBlock({ rows, onDone }) {
+    const { session, request } = useAuth();
+    const [pending, setPending] = (0, import_react34.useState)(null);
+    const [problem, setProblem] = (0, import_react34.useState)("");
+    const [reading, setReading] = (0, import_react34.useState)(false);
+    const [busy, setBusy] = (0, import_react34.useState)(false);
+    const inputRef = import_react34.default.useRef(null);
+    const stats = (0, import_react34.useMemo)(() => {
+      if (!pending) return null;
+      const known = new Set(rows.map((row) => row.id));
+      const fresh = pending.entries.filter((entry) => !known.has(entry.id));
+      const byKind = { idea: 0, decision: 0, note: 0 };
+      for (const entry of pending.entries) byKind[entry.kind] += 1;
+      const groups = ["\u0630\u0627\u0643\u0631\u0629", "\u062E\u0631\u064A\u0637\u0629", "\u062D\u064A\u0627\u0629"].map((label) => ({
+        label,
+        count: pending.entries.filter((entry) => entry.tags.some((tag) => tag.includes(label))).length
+      }));
+      const tagCount = /* @__PURE__ */ new Map();
+      for (const entry of pending.entries) for (const tag of entry.tags) tagCount.set(tag, (tagCount.get(tag) ?? 0) + 1);
+      return {
+        total: pending.entries.length,
+        fresh: fresh.length,
+        dup: pending.entries.length - fresh.length,
+        byKind,
+        groups,
+        tags: [...tagCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
+      };
+    }, [pending, rows]);
+    async function pick(event) {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = "";
+      if (!file) return;
+      setProblem("");
+      setReading(true);
+      try {
+        const text = await file.text();
+        const entries = parseBackup(text);
+        if (!entries.length) throw new Error("\u0627\u0644\u0645\u0644\u0641 \u0645\u0641\u064A\u0647\u0648\u0634 \u0623\u064A \u0645\u062F\u062E\u0644.");
+        setPending({ entries, name: file.name });
+      } catch (error) {
+        setPending(null);
+        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0645\u0642\u0631\u0648\u0621.");
+      } finally {
+        setReading(false);
+      }
+    }
+    async function confirm() {
+      if (!pending) return;
+      setProblem("");
+      setBusy(true);
+      try {
+        if (!session) throw new Error("\u0645\u062D\u062A\u0627\u062C \u062A\u0633\u062C\u064A\u0644 \u062F\u062E\u0648\u0644 \u0642\u0628\u0644 \u0627\u0644\u0627\u0633\u062A\u064A\u0631\u0627\u062F.");
+        const merged = mergeEntries(rows, pending.entries);
+        await syncBoth(request, merged);
+        const idea = pending.entries.filter((entry) => entry.kind === "idea").length;
+        const decision = pending.entries.filter((entry) => entry.kind === "decision").length;
+        const note = pending.entries.filter((entry) => entry.kind === "note").length;
+        onDone(merged, `\u0627\u062A\u0633\u062A\u0648\u0631\u062F ${ar2(pending.entries.length)} \u0645\u062F\u062E\u0644: ${ar2(idea)} \u0641\u0643\u0631\u0629 \xB7 ${ar2(decision)} \u0642\u0631\u0627\u0631 \xB7 ${ar2(note)} \u0645\u0644\u0627\u062D\u0638\u0629.`);
+        setPending(null);
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0627 \u062A\u0645\u0651\u0634. \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0627\u062A\u0643\u062A\u0628\u062A.");
+      } finally {
+        setBusy(false);
+      }
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { className: "sl-block-title", children: "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0644\u0641" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-block-sub", children: "\u0645\u0644\u0641 JSON \u0628\u0635\u064A\u063A\u0629 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-sync-hint", children: "\u0627\u0631\u0641\u0639 \u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629\u060C \u0648\u0647\u062A\u0634\u0648\u0641 \u0639\u062F\u062F \u0627\u0644\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0644\u064A \u0647\u062A\u062F\u062E\u0644 \u0642\u0628\u0644 \u0623\u064A \u0643\u062A\u0627\u0628\u0629. \u0645\u0641\u064A\u0634 \u0623\u064A \u062D\u0627\u062C\u0629 \u0628\u062A\u062A\u0643\u062A\u0628 \u063A\u064A\u0631 \u0628\u0639\u062F \u0627\u0644\u062A\u0623\u0643\u064A\u062F\u060C \u0648\u0627\u0644\u0623\u0643\u0648\u0627\u062F \u0627\u0644\u062B\u0627\u0628\u062A\u0629 \u0628\u062A\u0645\u0646\u0639 \u0627\u0644\u062A\u0643\u0631\u0627\u0631 \u0644\u0648 \u0631\u0641\u0639\u062A \u0646\u0641\u0633 \u0627\u0644\u0645\u0644\u0641 \u062A\u0627\u0646\u064A." }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => inputRef.current?.click(), disabled: reading || busy, children: reading ? "\u0628\u064A\u0642\u0631\u0627 \u0627\u0644\u0645\u0644\u0641\u2026" : "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0644\u0641" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+          "input",
+          {
+            ref: inputRef,
+            type: "file",
+            accept: "application/json,.json",
+            className: "sl-file",
+            onChange: (event) => void pick(event),
+            "aria-label": "\u0627\u062E\u062A\u0631 \u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629"
+          }
+        )
+      ] }),
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
+      pending && stats ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-import", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-import-name", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("bdi", { children: pending.name }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("ul", { className: "sl-import-stats", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0625\u062C\u0645\u0627\u0644\u064A \u0641\u064A \u0627\u0644\u0645\u0644\u0641" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(stats.total) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0647\u064A\u062F\u062E\u0644 \u062C\u062F\u064A\u062F" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(stats.fresh) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0645\u0648\u062C\u0648\u062F \u0639\u0646\u062F\u0643 \u0628\u0627\u0644\u0641\u0639\u0644" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(stats.dup) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0641\u0643\u0631\u0629 / \u0642\u0631\u0627\u0631 / \u0645\u0644\u0627\u062D\u0638\u0629" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("b", { children: [
+              ar2(stats.byKind.idea),
+              " / ",
+              ar2(stats.byKind.decision),
+              " / ",
+              ar2(stats.byKind.note)
+            ] })
+          ] }),
+          stats.groups.filter((group) => group.count > 0).map((group) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("span", { children: [
+              "\u0645\u0648\u0633\u0648\u0645 \xAB",
+              group.label,
+              "\xBB"
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(group.count) })
+          ] }, group.label))
+        ] }),
+        stats.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p", { className: "sl-form-hint", children: [
+          "\u0623\u0643\u062A\u0631 \u0627\u0644\u0648\u0633\u0648\u0645: ",
+          stats.tags.map(([tag, count]) => `${tag} (${ar2(count)})`).join(" \xB7 ")
+        ] }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-form-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => void confirm(), disabled: busy, children: busy ? "\u0628\u064A\u0633\u062A\u0648\u0631\u062F\u2026" : "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0627\u0633\u062A\u064A\u0631\u0627\u062F" }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-btn", onClick: () => {
+            setPending(null);
+            setProblem("");
+          }, disabled: busy, children: "\u0625\u0644\u063A\u0627\u0621" })
+        ] })
+      ] }) : null
+    ] });
+  }
   function MemoryRoom() {
     const [entries, setEntries, saved] = useStoredState(STORAGE_ENTRIES, []);
     const [lastSync, setLastSync] = useStoredState(STORAGE_LAST_SYNC, null);
@@ -13417,6 +13551,17 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         ] })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
+        ImportBlock,
+        {
+          rows,
+          onDone: (next, message) => {
+            setEntries(next);
+            setLastSync((/* @__PURE__ */ new Date()).toISOString());
+            setToast(message);
+          }
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
         SyncPanel,
         {
           entries: rows,
@@ -13508,7 +13653,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("a", { href: `#${to}`, className, "aria-label": label, children });
   }
   var rooms = [
-    { key: "debts", n: "\u0661", name: "\u0627\u0644\u062F\u064A\u0648\u0646", icon: "coins", source: "\u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \xB7 life/debts.jsonl", state: "live", stateLabel: "\u0634\u063A\u0651\u0627\u0644", href: "/debts" },
+    { key: "debts", n: "\u0661", name: "\u0627\u0644\u062F\u064A\u0648\u0646", icon: "coins", source: "\u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \xB7 \u0642\u0627\u0639\u062F\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646", state: "live", stateLabel: "\u0634\u063A\u0651\u0627\u0644", href: "/debts" },
     { key: "work", n: "\u0662", name: "\u0627\u0644\u0634\u063A\u0644", icon: "case", source: "\u0645\u0641\u064A\u0634 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644", state: "empty", stateLabel: "\u0641\u0627\u0636\u064A" },
     { key: "routine", n: "\u0663", name: "\u0627\u0644\u0631\u0648\u062A\u064A\u0646 \u0648\u0627\u0644\u0635\u0644\u0627\u0629", icon: "mosque", source: "\u0645\u0641\u064A\u0634 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644", state: "empty", stateLabel: "\u0641\u0627\u0636\u064A" },
     { key: "family", n: "\u0664", name: "\u0627\u0644\u0639\u064A\u0644\u0629", icon: "family", source: "\u0645\u0641\u064A\u0634 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644", state: "empty", stateLabel: "\u0641\u0627\u0636\u064A" },
