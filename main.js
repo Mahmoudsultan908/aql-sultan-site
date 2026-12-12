@@ -15141,7 +15141,6 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const page = (() => {
       if (path === "/hall") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Building, { rooms: roomList });
       if (path === "/debts") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Debts, {});
-      if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0628\u062A\u062D\u0641\u0638 \u0645\u0633\u0627\u0631\u0627\u062A \u0648\u0623\u0634\u0643\u0627\u0644 \u0648\u0646\u0635\u0648\u0635 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0628\u062C\u0644\u0633\u062A\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0623\u064A \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
       if (path === "/memory") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(MemoryRoom, {});
       if (path === "/memory/shared") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SharedMemory, {});
       if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(BoardRoom, {});
@@ -15156,6 +15155,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       if (path === "/hall" || path === "/debts" || path.startsWith("/room/")) return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(LedgerClosing, {});
       if (path === "/memory") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0645\u062F\u0627\u062E\u0644 \u062F\u064A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643 \u0648\u0628\u062A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0641\u064A\u0647\u0627 \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
       if (path === "/memory/shared") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633\u060C \u0645\u0646 \u0645\u0634\u0631\u0648\u0639 Supabase \u0627\u0644\u0644\u064A \u0633\u0644\u0637\u0627\u0646 \u0648\u0635\u0651\u0644\u0647." });
+      if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0628\u062A\u062D\u0641\u0638 \u0645\u0633\u0627\u0631\u0627\u062A \u0648\u0623\u0634\u0643\u0627\u0644 \u0648\u0646\u0635\u0648\u0635 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0628\u062C\u0644\u0633\u062A\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0623\u064A \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
       return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0644\u0648\u062D\u0629 \u0645\u0627 \u0628\u062A\u0639\u0631\u0636\u0634 \u0645\u0628\u0627\u0644\u063A \u0645\u0627\u0644\u064A\u0629." });
     })();
     return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
