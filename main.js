@@ -12928,7 +12928,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         const numbers = value.accounts.map((account) => parseInt(String(account.id).replace(/\D/g, ""), 10)).filter((n) => Number.isFinite(n));
         const id2 = `d-${String((numbers.length ? Math.max(...numbers) : 0) + 1).padStart(5, "0")}`;
         const now = (/* @__PURE__ */ new Date()).toISOString();
-        const actor = session?.email || "";
+        const actor = session?.userId || null;
         const row = {
           id: id2,
           name: draft.name,
