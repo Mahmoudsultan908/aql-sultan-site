@@ -13645,7 +13645,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   var BOARD_TAG2 = "\u0627\u0644\u0633\u0628\u0648\u0631\u0629";
   var BOARD_PREFIX2 = "board-";
   var MAX_IMAGES = 3;
-  var MAX_IMAGE_BYTES = 120 * 1024;
+  var MAX_IMAGE_BYTES = 200 * 1024;
+  var BUCKET = "board-images";
   var NODES_PER_ROW = 120;
   var ROW_BYTES = 220 * 1024;
   var HISTORY = 40;
@@ -13738,12 +13739,35 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     }
     return [...byBoard.values()].sort((a, b) => a.updatedAt < b.updatedAt ? 1 : -1);
   }
-  async function saveBoard(request, board) {
-    await pushRows(request, encodeRows(board));
+  async function saveBoards(request, boards, removed) {
+    const rows = [];
+    for (const board of boards) rows.push(...encodeRows(board));
+    if (removed) rows.push(...encodeRows(removed).map((row) => ({ ...row, deleted: true })));
+    if (rows.length) await pushRows(request, rows);
   }
-  async function deleteBoard(request, board) {
-    const rows = encodeRows(board).map((row) => ({ ...row, deleted: true }));
-    await pushRows(request, rows);
+  var signedCache = /* @__PURE__ */ new Map();
+  async function uploadBoardImage(request, boardId, blob) {
+    const path = `${boardId}/${newId2("img")}.jpg`;
+    const response = await request(`/storage/v1/object/${BUCKET}/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg", "x-upsert": "false" },
+      body: blob
+    });
+    if (!response.ok) throw new Error(`\u0631\u0641\u0639 \u0627\u0644\u0635\u0648\u0631\u0629 \u0641\u0634\u0644 (${response.status})`);
+    return path;
+  }
+  async function signedImageUrl(request, path) {
+    const hit = signedCache.get(path);
+    if (hit && hit.exp > Date.now() + 3e4) return hit.url;
+    const response = await request(`/storage/v1/object/sign/${BUCKET}/${path}`, {
+      method: "POST",
+      body: JSON.stringify({ expiresIn: 3600 })
+    });
+    if (!response.ok) throw new Error(`\u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u062C\u064A\u0628 \u0631\u0627\u0628\u0637 \u0627\u0644\u0635\u0648\u0631\u0629 (${response.status})`);
+    const data2 = await response.json();
+    const url = `${PROJECT_URL}/storage/v1${data2.signedURL || ""}`;
+    signedCache.set(path, { url, exp: Date.now() + 3500 * 1e3 });
+    return url;
   }
   function loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -13777,7 +13801,10 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       context.drawImage(image, 0, 0, width, height);
       const src = canvas.toDataURL("image/jpeg", quality);
       const bytes = Math.round((src.length - "data:image/jpeg;base64,".length) * 0.75);
-      if (bytes <= MAX_IMAGE_BYTES) return { src, w: width, h: height };
+      if (bytes <= MAX_IMAGE_BYTES) {
+        const blob = await (await fetch(src)).blob();
+        return { src, blob, w: width, h: height };
+      }
       if (quality > 0.45) quality -= 0.12;
       else {
         width = Math.round(width * 0.8);
@@ -13848,7 +13875,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       return;
     }
     if (node.type === "image") {
-      const image = images.get(node.src);
+      const image = images.get(node.path || node.src || "");
       if (image) context.drawImage(image, node.x, node.y, node.w, node.h);
       else {
         context.strokeStyle = "#5c6b8a";
@@ -13880,6 +13907,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const imagesRef = (0, import_react36.useRef)(/* @__PURE__ */ new Map());
     const drawingRef = (0, import_react36.useRef)({ node: null, start: [0, 0], moved: false });
     const saveTimer = (0, import_react36.useRef)(null);
+    const boardsRef = (0, import_react36.useRef)([]);
     const [boards, setBoards] = (0, import_react36.useState)([]);
     const [activeId, setActiveId] = (0, import_react36.useState)("");
     const [draft, setDraft] = (0, import_react36.useState)({ tool: "pen", color: COLORS[0], width: 4, size: 26 });
@@ -13892,6 +13920,9 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const [redoStack, setRedoStack] = (0, import_react36.useState)([]);
     const [size, setSize] = (0, import_react36.useState)({ w: 900, h: 560 });
     const active = (0, import_react36.useMemo)(() => boards.find((board) => board.id === activeId) || null, [boards, activeId]);
+    (0, import_react36.useEffect)(() => {
+      boardsRef.current = boards;
+    }, [boards]);
     const patchActive = (0, import_react36.useCallback)((nodes, history = true) => {
       setBoards((current) => current.map((board) => {
         if (board.id !== activeId) return board;
@@ -13984,20 +14015,26 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     (0, import_react36.useEffect)(() => {
       if (!active) return;
       for (const node of active.nodes) {
-        if (node.type !== "image" || imagesRef.current.has(node.src)) continue;
-        void loadImage(node.src).then((image) => {
-          imagesRef.current.set(node.src, image);
+        if (node.type !== "image") continue;
+        const key = node.path || node.src || "";
+        if (!key || imagesRef.current.has(key)) continue;
+        const load = async () => {
+          const src = node.path ? await signedImageUrl(request, node.path) : String(node.src);
+          const image = await loadImage(src);
+          imagesRef.current.set(key, image);
           const canvas = canvasRef.current;
           const context = canvas?.getContext("2d");
           if (context) drawNode(context, node, imagesRef.current);
-        }).catch(() => void 0);
+        };
+        void load().catch(() => void 0);
       }
-    }, [active]);
+    }, [active, request]);
     const scheduleSave = (0, import_react36.useCallback)((board) => {
       setStatus("\u0628\u064A\u062A\u062D\u0641\u0638...");
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
-        void saveBoard(request, board).then(() => setStatus("\u0627\u062A\u062D\u0641\u0638")).catch((problem) => {
+        const list = boardsRef.current.map((item) => item.id === board.id ? board : item);
+        void saveBoards(request, list).then(() => setStatus("\u0627\u062A\u062D\u0641\u0638")).catch((problem) => {
           setStatus("");
           setError(problem.message);
         });
@@ -14106,19 +14143,25 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       setError("");
       setStatus("\u0628\u0636\u063A\u0637 \u0627\u0644\u0635\u0648\u0631\u0629...");
       try {
-        const { src, w: w2, h: h2 } = await compress(file);
+        const { src, blob, w: w2, h: h2 } = await compress(file);
         const scale = Math.min(1, 420 / Math.max(w2, h2));
+        let path = "";
+        try {
+          path = await uploadBoardImage(request, active.id, blob);
+        } catch {
+          path = "";
+        }
         const node = {
           id: newId2("i"),
           type: "image",
-          src,
+          ...path ? { path } : { src },
           x: Math.round(size.w / 2 - w2 * scale / 2),
           y: Math.round(size.h / 2 - h2 * scale / 2),
           w: Math.round(w2 * scale),
           h: Math.round(h2 * scale)
         };
         const image = await loadImage(src);
-        imagesRef.current.set(src, image);
+        imagesRef.current.set(path || src, image);
         patchActive([...active.nodes, node]);
         setSelected(node.id);
         setDraft((current) => ({ ...current, tool: "move" }));
@@ -14151,7 +14194,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     };
     const removeBoard = (board) => {
       if (!window.confirm(`\u0623\u0645\u0633\u062D \xAB${board.name}\xBB\u061F`)) return;
-      void deleteBoard(request, board).catch((problem) => setError(problem.message));
+      void saveBoards(request, boardsRef.current.filter((item) => item.id !== board.id), board).catch((problem) => setError(problem.message));
       setBoards((current) => {
         const rest = current.filter((item) => item.id !== board.id);
         if (board.id === activeId) {
