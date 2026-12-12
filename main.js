@@ -13655,7 +13655,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         if (a.closed !== b.closed) return a.closed ? 1 : -1;
         return b.amount - a.amount;
       });
-    }, [tab, state, scope, query]);
+    }, [accounts, tab, state, scope, query]);
     const tabCount = tab === "owe" ? oweAccounts.length : owedAccounts.length;
     const tabOpen = tab === "owe" ? oweOpen.length : owedOpen.length;
     const recent = log.slice(0, 6);
