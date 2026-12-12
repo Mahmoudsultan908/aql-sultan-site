@@ -12748,7 +12748,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     readAt: "",
     lastOp: ""
   };
-  function totalsOf(accounts) {
+  function totalsOf(all) {
+    const accounts = all.filter((account) => !account.archived);
     const oweAccounts = accounts.filter((account) => account.direction === "owe");
     const owedAccounts = accounts.filter((account) => account.direction === "owed");
     const oweOpen = oweAccounts.filter((account) => !account.closed);
@@ -12805,7 +12806,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       payments: num(row.payments_count),
       paid: num(row.paid),
       updated: String(row.updated_at ?? ""),
-      closed: Boolean(row.closed)
+      closed: Boolean(row.closed),
+      archived: Boolean(row.deleted_at)
     };
   }
   function toPayment(row) {
@@ -12822,7 +12824,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   function toLog(row) {
     return {
       ts: String(row.ts ?? ""),
-      kind: row.kind === "add" || row.kind === "update" || row.kind === "pay" ? row.kind : "update",
+      kind: row.kind === "add" || row.kind === "update" || row.kind === "pay" || row.kind === "archive" || row.kind === "restore" ? row.kind : "update",
       id: String(row.entry_id ?? ""),
       name: String(row.name ?? ""),
       amount: numOrNull(row.amount)
@@ -12960,6 +12962,32 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       });
       return created;
     }, [request, value.accounts, write, load, session]);
+    const setArchived = (0, import_react32.useCallback)(async (account, archived) => {
+      await write(async () => {
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const actor = session?.userId || null;
+        const res = await request(`/rest/v1/debt_account?id=eq.${encodeURIComponent(account.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ deleted_at: archived ? now : null, updated_at: now, actor })
+        });
+        if (!res.ok) throw new Error(`\u0627\u0644\u0623\u0631\u0634\u0641\u0629 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u062A\u0634 (${res.status}).`);
+        const logRes = await request("/rest/v1/debt_log", {
+          method: "POST",
+          body: JSON.stringify({
+            ts: now,
+            kind: archived ? "archive" : "restore",
+            entry_id: account.id,
+            name: account.name,
+            amount: null,
+            actor
+          })
+        });
+        if (!logRes.ok) throw new Error(`\u0627\u0644\u0633\u062C\u0644 \u0645\u0627 \u0627\u062A\u0643\u062A\u0628\u0634 (${logRes.status}).`);
+        await load();
+      });
+    }, [request, write, load, session]);
+    const archiveAccount = (0, import_react32.useCallback)((account) => setArchived(account, true), [setArchived]);
+    const restoreAccount = (0, import_react32.useCallback)((account) => setArchived(account, false), [setArchived]);
     const updateAccount = (0, import_react32.useCallback)(async (account, patch) => {
       await write(async () => {
         const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -12991,8 +13019,10 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       reload: load,
       addPayment,
       createAccount,
+      archiveAccount,
+      restoreAccount,
       updateAccount
-    }), [value, busy, load, addPayment, createAccount, updateAccount]);
+    }), [value, busy, load, addPayment, createAccount, archiveAccount, restoreAccount, updateAccount]);
     return /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(DebtsContext.Provider, { value: memo2, children });
   }
   function useDebts() {
@@ -14771,12 +14801,36 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     ] });
   }
   function AccountCard({ account }) {
-    const { payments, source, addPayment, updateAccount, busy } = useDebts();
+    const { payments, source, addPayment, updateAccount, archiveAccount, restoreAccount, busy } = useDebts();
+    const [problem, setProblem] = (0, import_react37.useState)("");
+    async function archive() {
+      const pays = account.payments;
+      const warning2 = pays ? `\u0627\u0644\u062D\u0633\u0627\u0628 \u062F\u0647 \u0639\u0644\u064A\u0647 ${payWord(pays)} \u0645\u0633\u062C\u0651\u0644\u0629. \u0644\u0648 \u0623\u0631\u0634\u0641\u062A\u0647 \u0647\u064A\u062E\u062A\u0641\u064A \u0645\u0646 \u0627\u0644\u0642\u0627\u064A\u0645\u0629 \u0648\u0645\u0646 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\u0627\u062A\u060C \u0648\u062F\u0641\u0639\u0627\u062A\u0647 \u0647\u062A\u062E\u062A\u0641\u064A \u0645\u0646 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0643\u0645\u0627\u0646 (\u0644\u0643\u0646 \u0635\u0641\u0648\u0641\u0647\u0627 \u0647\u062A\u0641\u0636\u0644 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0648\u0627\u0644\u0633\u062C\u0644).` : "\u0627\u0644\u062D\u0633\u0627\u0628 \u0647\u064A\u062E\u062A\u0641\u064A \u0645\u0646 \u0627\u0644\u0642\u0627\u064A\u0645\u0629 \u0648\u0645\u0646 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\u0627\u062A\u060C \u0648\u0635\u0641\u0651\u0647 \u0648\u0633\u062C\u0644\u0647 \u0647\u064A\u0641\u0636\u0644\u0648\u0627 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629.";
+      if (!window.confirm(`\u062A\u0623\u0631\u0634\u0641\u0629 \xAB${account.name}\xBB\u061F
+
+${warning2}
+
+\u062A\u0642\u062F\u0631 \u062A\u0631\u062C\u0651\u0639\u0647 \u0645\u0646 \u0641\u0644\u062A\u0631 \xAB\u0627\u0644\u0645\u0624\u0631\u0634\u0641\xBB.`)) return;
+      setProblem("");
+      try {
+        await archiveAccount(account);
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0623\u0631\u0634\u0641\u0629 \u0645\u0627 \u062A\u0645\u062A\u0634.");
+      }
+    }
+    async function restore() {
+      setProblem("");
+      try {
+        await restoreAccount(account);
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0645\u0627 \u062A\u0645\u062A\u0634.");
+      }
+    }
     const [open, setOpen] = (0, import_react37.useState)(false);
     const [mode, setMode] = (0, import_react37.useState)("none");
     const own = payments.filter((payment) => payment.accountId === account.id);
     const due = account.due ?? account.target;
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { className: `sl-acc${account.closed ? " is-closed" : ""}`, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { className: `sl-acc${account.closed ? " is-closed" : ""}${account.archived ? " is-archived" : ""}`, children: [
       /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-head", children: [
         /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-id", children: [
           /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-acc-name", children: account.name }),
@@ -14790,6 +14844,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-tags", children: [
         /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-tag", children: account.scope === "company" ? "\u0627\u0644\u0634\u0631\u0643\u0629" : "\u0634\u062E\u0635\u064A" }),
         /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: `sl-tag ${account.closed ? "is-done" : "is-live"}`, children: account.closed ? "\u0627\u062A\u0642\u0641\u0644" : "\u0645\u0641\u062A\u0648\u062D" }),
+        account.archived ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-tag is-quiet", children: "\u0645\u0624\u0631\u0634\u0641" }) : null,
         due ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-tag is-quiet", children: [
           account.closed ? "\u0643\u0627\u0646 \u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642" : "\u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642",
           " ",
@@ -14838,8 +14893,10 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-edit", children: [
         account.closed ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => setMode(mode === "pay" ? "none" : "pay"), children: mode === "pay" ? "\u0625\u0644\u063A\u0627\u0621" : "\u0625\u0636\u0627\u0641\u0629 \u062F\u0641\u0639\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn", onClick: () => setMode(mode === "edit" ? "none" : "edit"), children: mode === "edit" ? "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" : "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628" })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn", onClick: () => setMode(mode === "edit" ? "none" : "edit"), children: mode === "edit" ? "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" : "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628" }),
+        account.archived ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => void restore(), children: "\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0627\u0644\u062D\u0633\u0627\u0628" }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-quiet", onClick: () => void archive(), children: "\u0623\u0631\u0634\u0641\u0629" })
       ] }),
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
       mode === "pay" ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(PaymentForm, { account, busy, onSave: addPayment, onDone: () => setMode("none") }) : null,
       mode === "edit" ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(EditForm, { account, busy, onSave: updateAccount, onDone: () => setMode("none") }) : null,
       open ? own.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-pays", children: own.map((payment) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { className: "sl-pay", children: [
@@ -14878,6 +14935,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const rows = (0, import_react37.useMemo)(() => {
       const q2 = normalize(query);
       return accounts.filter((account) => account.direction === tab).filter((account) => {
+        if (state === "archived") return account.archived;
+        if (account.archived) return false;
         if (state === "open") return !account.closed;
         if (state === "closed") return account.closed;
         return true;
@@ -14901,7 +14960,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         Fo,
         {
           title: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646",
-          fact: `${ar2(accounts.length)} \u062D\u0633\u0627\u0628 \xB7 ${ar2(openCount)} \u0645\u0641\u062A\u0648\u062D \xB7 ${ar2(payments.length)} \u062D\u0631\u0643\u0629 \u062F\u0641\u0639`,
+          fact: `${ar2(accounts.filter((account) => !account.archived).length)} \u062D\u0633\u0627\u0628 \xB7 ${ar2(openCount)} \u0645\u0641\u062A\u0648\u062D \xB7 ${ar2(payments.length)} \u062D\u0631\u0643\u0629 \u062F\u0641\u0639`,
           intro: "\u0627\u0644\u0644\u064A \u0639\u0644\u064A\u0651\u0627 \u0648\u0627\u0644\u0644\u064A \u0644\u064A\u0651\u0627\u060C \u0645\u0646 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629. \u0643\u0644 \u062D\u0633\u0627\u0628 \u0645\u0639\u0627\u0647 \u062A\u0627\u0631\u064A\u062E\u0647\u060C \u0648\u0643\u0644 \u062F\u0641\u0639\u0629 \u0645\u0633\u062C\u0651\u0644\u0629 \u0628\u062A\u0627\u0631\u064A\u062E\u0647\u0627."
         }
       ),
@@ -15045,7 +15104,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
               arTime(entry.ts)
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("td", { "data-label": "\u0627\u0644\u062D\u0631\u0643\u0629", children: [
-              entry.kind === "pay" ? "\u062F\u0641\u0639\u0629" : entry.kind === "add" ? "\u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F" : "\u062A\u0639\u062F\u064A\u0644",
+              entry.kind === "pay" ? "\u062F\u0641\u0639\u0629" : entry.kind === "add" ? "\u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F" : entry.kind === "archive" ? "\u0623\u0631\u0634\u0641\u0629" : entry.kind === "restore" ? "\u0627\u0633\u062A\u0639\u0627\u062F\u0629" : "\u062A\u0639\u062F\u064A\u0644",
               /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-upd-name", children: entry.name })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("td", { "data-label": "\u0627\u0644\u0645\u0628\u0644\u063A", children: entry.amount === null ? "\u2014" : money(entry.amount) }),
@@ -15076,7 +15135,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0627\u0644\u062D\u0627\u0644\u0629", children: [
             ["all", "\u0627\u0644\u0643\u0644"],
             ["open", "\u0645\u0641\u062A\u0648\u062D"],
-            ["closed", "\u0645\u0642\u0641\u0648\u0644"]
+            ["closed", "\u0645\u0642\u0641\u0648\u0644"],
+            ["archived", "\u0627\u0644\u0645\u0624\u0631\u0634\u0641"]
           ].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
             "button",
             {
@@ -15170,7 +15230,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     }
     const recent = [...activity.values()].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, 3);
     const found = rooms2.filter((room) => normalize(room.name).includes(normalize(query)));
-    const kinds = { pay: "\u062F\u0641\u0639\u0629 \u0627\u062A\u0633\u062C\u0651\u0644\u062A", add: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0636\u0627\u0641", update: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0639\u062F\u0651\u0644" };
+    const kinds = { pay: "\u062F\u0641\u0639\u0629 \u0627\u062A\u0633\u062C\u0651\u0644\u062A", add: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0636\u0627\u0641", update: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0639\u062F\u0651\u0644", archive: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0623\u0631\u0634\u0641", restore: "\u062D\u0633\u0627\u0628 \u0631\u062C\u0639" };
     return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("section", { className: "sl-dash", "aria-labelledby": "sl-dash-title", children: [
       /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "sl-dash-hero", children: [
         /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { children: [
