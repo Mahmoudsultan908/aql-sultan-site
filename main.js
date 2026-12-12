@@ -13980,7 +13980,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           context.fillRect(node.x + node.w - 7, node.y + node.h - 7, 14, 14);
         }
       }
-    }, [active, size, selected]);
+    }, [active, active?.nodes, size, selected]);
     (0, import_react36.useEffect)(() => {
       if (!active) return;
       for (const node of active.nodes) {
