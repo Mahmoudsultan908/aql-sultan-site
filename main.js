@@ -13650,6 +13650,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   var NODES_PER_ROW = 120;
   var ROW_BYTES = 220 * 1024;
   var HISTORY = 40;
+  var LOGICAL_W = 1200;
+  var LOGICAL_H = 800;
   var COLORS = ["#f4e2b8", "#ffffff", "#e0574f", "#4f9de0", "#63c08a", "#c79bf0"];
   var WIDTHS = [2, 4, 8];
   function newId2(prefix) {
@@ -13963,9 +13965,9 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       const measure = () => {
         const box = wrapRef.current;
         if (!box) return;
-        const width = box.clientWidth;
-        const height = Math.max(380, Math.min(720, Math.round(window.innerHeight * 0.62)));
-        setSize({ w: Math.max(320, width), h: height });
+        const width = Math.max(280, box.clientWidth);
+        const height = Math.round(width * LOGICAL_H / LOGICAL_W);
+        setSize({ w: width, h: height });
       };
       measure();
       window.addEventListener("resize", measure);
@@ -13975,26 +13977,27 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ratio = window.devicePixelRatio || 1;
-      canvas.width = Math.round(size.w * ratio);
-      canvas.height = Math.round(size.h * ratio);
+      const scale = size.w / LOGICAL_W * ratio;
+      canvas.width = Math.round(LOGICAL_W * scale);
+      canvas.height = Math.round(LOGICAL_H * scale);
       const context = canvas.getContext("2d");
       if (!context) return;
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.clearRect(0, 0, size.w, size.h);
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
       context.fillStyle = "#0e1626";
-      context.fillRect(0, 0, size.w, size.h);
+      context.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
       context.strokeStyle = "rgba(122, 146, 186, 0.12)";
       context.lineWidth = 1;
-      for (let x2 = 40; x2 < size.w; x2 += 40) {
+      for (let x2 = 40; x2 < LOGICAL_W; x2 += 40) {
         context.beginPath();
         context.moveTo(x2, 0);
-        context.lineTo(x2, size.h);
+        context.lineTo(x2, LOGICAL_H);
         context.stroke();
       }
-      for (let y = 40; y < size.h; y += 40) {
+      for (let y = 40; y < LOGICAL_H; y += 40) {
         context.beginPath();
         context.moveTo(0, y);
-        context.lineTo(size.w, y);
+        context.lineTo(LOGICAL_W, y);
         context.stroke();
       }
       if (!active) return;
@@ -14049,7 +14052,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     }, [active?.updatedAt]);
     const point = (event) => {
       const rect = event.currentTarget.getBoundingClientRect();
-      return [event.clientX - rect.left, event.clientY - rect.top];
+      const factor = rect.width ? LOGICAL_W / rect.width : 1;
+      return [(event.clientX - rect.left) * factor, (event.clientY - rect.top) * factor];
     };
     const onPointerDown = (event) => {
       if (!active) return;
@@ -14057,7 +14061,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       const [x2, y] = point(event);
       if (draft.tool === "text") {
         const id2 = newId2("t");
-        const tx = Math.max(8, Math.min(x2, size.w - 80));
+        const tx = Math.max(8, Math.min(x2, LOGICAL_W - 80));
         setEditing({ id: id2, x: tx, y, value: "" });
         patchActive([...active.nodes, { id: id2, type: "text", color: draft.color, size: draft.size, x: tx, y, text: "" }]);
         return;
@@ -14155,8 +14159,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           id: newId2("i"),
           type: "image",
           ...path ? { path } : { src },
-          x: Math.round(size.w / 2 - w2 * scale / 2),
-          y: Math.round(size.h / 2 - h2 * scale / 2),
+          x: Math.round(LOGICAL_W / 2 - w2 * scale / 2),
+          y: Math.round(LOGICAL_H / 2 - h2 * scale / 2),
           w: Math.round(w2 * scale),
           h: Math.round(h2 * scale)
         };
@@ -14267,7 +14271,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
             onPointerCancel: onPointerUp
           }
         ),
-        editing ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-board-editor", style: { left: Math.max(8, editing.x - 160), top: Math.max(8, editing.y - 10) }, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
+        editing ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-board-editor", style: { left: Math.max(8, editing.x / LOGICAL_W * size.w - 160), top: Math.max(8, editing.y / LOGICAL_H * size.h - 10) }, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
           "input",
           {
             autoFocus: true,
