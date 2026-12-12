@@ -12922,6 +12922,44 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         await load();
       });
     }, [request, value.payments, write, load]);
+    const createAccount = (0, import_react32.useCallback)(async (draft) => {
+      let created = "";
+      await write(async () => {
+        const numbers = value.accounts.map((account) => parseInt(String(account.id).replace(/\D/g, ""), 10)).filter((n) => Number.isFinite(n));
+        const id2 = `d-${String((numbers.length ? Math.max(...numbers) : 0) + 1).padStart(5, "0")}`;
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const actor = session?.email || "";
+        const row = {
+          id: id2,
+          name: draft.name,
+          party: draft.party,
+          direction: draft.direction,
+          scope: "personal",
+          amount: draft.amount,
+          original: draft.amount,
+          created_on: now.slice(0, 10),
+          due_on: draft.due,
+          target_on: null,
+          installment: draft.installment,
+          note: draft.note,
+          payments_count: 0,
+          paid: 0,
+          updated_at: now,
+          closed: false,
+          actor
+        };
+        const res = await request("/rest/v1/debt_account", { method: "POST", body: JSON.stringify(row) });
+        if (!res.ok) throw new Error(`\u0627\u0644\u062D\u0633\u0627\u0628 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634 (${res.status}).`);
+        const logRes = await request("/rest/v1/debt_log", {
+          method: "POST",
+          body: JSON.stringify({ ts: now, kind: "add", entry_id: id2, name: draft.name, amount: draft.amount, actor })
+        });
+        if (!logRes.ok) throw new Error(`\u0627\u0644\u0633\u062C\u0644 \u0645\u0627 \u0627\u062A\u0643\u062A\u0628\u0634 (${logRes.status}).`);
+        created = id2;
+        await load();
+      });
+      return created;
+    }, [request, value.accounts, write, load, session]);
     const updateAccount = (0, import_react32.useCallback)(async (account, patch) => {
       await write(async () => {
         const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -12952,8 +12990,9 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       busy,
       reload: load,
       addPayment,
+      createAccount,
       updateAccount
-    }), [value, busy, load, addPayment, updateAccount]);
+    }), [value, busy, load, addPayment, createAccount, updateAccount]);
     return /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(DebtsContext.Provider, { value: memo2, children });
   }
   function useDebts() {
@@ -14546,6 +14585,101 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       ] })
     ] });
   }
+  function NewAccountForm({ busy, onSave, onDone }) {
+    const [name, setName] = (0, import_react37.useState)("");
+    const [party, setParty] = (0, import_react37.useState)("");
+    const [direction, setDirection] = (0, import_react37.useState)("owe");
+    const [amount, setAmount] = (0, import_react37.useState)("");
+    const [due, setDue] = (0, import_react37.useState)("");
+    const [installment, setInstallment] = (0, import_react37.useState)("");
+    const [note, setNote] = (0, import_react37.useState)("");
+    const [problem, setProblem] = (0, import_react37.useState)("");
+    const value = Number(amount.replace(/[^\d.]/g, ""));
+    const instRaw = installment.trim();
+    const inst = instRaw ? Number(instRaw.replace(/[^\d.]/g, "")) : null;
+    async function save() {
+      setProblem("");
+      if (!name.trim()) {
+        setProblem("\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0644\u0648\u0628.");
+        return;
+      }
+      if (!Number.isFinite(value) || value <= 0) {
+        setProblem("\u0627\u0643\u062A\u0628 \u0645\u0628\u0644\u063A \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631.");
+        return;
+      }
+      if (instRaw && (!Number.isFinite(inst) || inst <= 0)) {
+        setProblem("\u0627\u0644\u0642\u0633\u0637 \u0644\u0627\u0632\u0645 \u0631\u0642\u0645 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631\u060C \u0623\u0648 \u0633\u064A\u0628\u0647 \u0641\u0627\u0636\u064A.");
+        return;
+      }
+      try {
+        const id2 = await onSave({
+          name: name.trim(),
+          party: party.trim(),
+          direction,
+          amount: value,
+          due: due || null,
+          installment: inst,
+          note: note.trim()
+        });
+        setName("");
+        setParty("");
+        setAmount("");
+        setDue("");
+        setInstallment("");
+        setNote("");
+        onDone(direction, id2);
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u062D\u0633\u0627\u0628 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634.");
+      }
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("form", { className: "sl-form sl-newacct", onSubmit: (event) => {
+      event.preventDefault();
+      void save();
+    }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0627\u0633\u0645" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: name, onChange: (event) => setName(event.currentTarget.value), placeholder: "\u0627\u0633\u0645 \u0627\u0644\u062D\u0633\u0627\u0628" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0637\u0631\u0641" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: party, onChange: (event) => setParty(event.currentTarget.value), placeholder: "\u0627\u0633\u0645 \u0627\u0644\u0637\u0631\u0641 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0627\u062A\u062C\u0627\u0647" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("select", { value: direction, onChange: (event) => setDirection(event.currentTarget.value === "owed" ? "owed" : "owe"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "owe", children: "\u0639\u0644\u064A\u0651\u0627" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "owed", children: "\u0644\u064A\u0651\u0627" })
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { inputMode: "decimal", dir: "ltr", value: amount, onChange: (event) => setAmount(event.currentTarget.value), placeholder: "0" })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { type: "date", dir: "ltr", value: due, onChange: (event) => setDue(event.currentTarget.value) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0642\u0633\u0637 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { inputMode: "decimal", dir: "ltr", value: installment, onChange: (event) => setInstallment(event.currentTarget.value), placeholder: "0" })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0645\u0644\u0627\u062D\u0638\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: note, onChange: (event) => setNote(event.currentTarget.value) })
+      ] }),
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "submit", className: "sl-btn is-primary", disabled: busy, children: busy ? "\u0628\u064A\u062A\u062D\u0641\u0638\u2026" : "\u062D\u0641\u0638 \u0627\u0644\u062D\u0633\u0627\u0628" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-form-hint", children: "\u0627\u0644\u062D\u0633\u0627\u0628 \u0628\u064A\u062A\u0643\u062A\u0628 \u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0628\u0633\u0637\u0631 \xAB\u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F\xBB \u0641\u064A \u0627\u0644\u0633\u062C\u0644\u060C \u0648\u0627\u0644\u0643\u0648\u062F \u0628\u064A\u062A\u0648\u0644\u0651\u062F \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627." })
+      ] })
+    ] });
+  }
   function EditForm({ account, busy, onSave, onDone }) {
     const [name, setName] = (0, import_react37.useState)(account.name);
     const [party, setParty] = (0, import_react37.useState)(account.party);
@@ -14733,12 +14867,14 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     setTimeout(() => URL.revokeObjectURL(url), 2e3);
   }
   function Debts() {
-    const { accounts, payments, log, source, totals } = useDebts();
+    const { accounts, payments, log, source, totals, busy, createAccount } = useDebts();
     const { oweAccounts, owedAccounts, oweOpen, owedOpen, oweTotal, owedTotal, owePaid, owedPaid, openCount } = totals;
     const [tab, setTab] = (0, import_react37.useState)("owe");
     const [state, setState] = (0, import_react37.useState)("all");
     const [scope, setScope] = (0, import_react37.useState)("all");
     const [query, setQuery] = (0, import_react37.useState)("");
+    const [creating, setCreating] = (0, import_react37.useState)(false);
+    const [flash, setFlash] = (0, import_react37.useState)("");
     const rows = (0, import_react37.useMemo)(() => {
       const q2 = normalize(query);
       return accounts.filter((account) => account.direction === tab).filter((account) => {
@@ -14787,6 +14923,25 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         ),
         query ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-search-clear", onClick: () => setQuery(""), "aria-label": "\u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B", children: "\xD7" }) : null
       ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-newacct-bar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => setCreating((open) => !open), children: creating ? "\u0625\u0644\u063A\u0627\u0621" : "+ \u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F" }),
+        flash ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-form-msg is-ok", children: flash }) : null
+      ] }),
+      creating ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+        NewAccountForm,
+        {
+          busy,
+          onSave: createAccount,
+          onDone: (direction, id2) => {
+            setCreating(false);
+            setTab(direction);
+            setState("all");
+            setScope("all");
+            setQuery("");
+            setFlash(`\u0627\u062A\u0636\u0627\u0641 \u062D\u0633\u0627\u0628 ${id2}.`);
+          }
+        }
+      ) : null,
       /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-tabs", role: "tablist", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A", children: [
         /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
           "button",
@@ -15254,9 +15409,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   }
   keepInsideOneTab();
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
+    const register = () => {
       navigator.serviceWorker.register("./sw.js").catch(() => void 0);
-    });
+    };
+    if (document.readyState === "complete") register();
+    else window.addEventListener("load", register);
   }
   (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime34.jsx)(FileRouter, { children: /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(App, {}) }));
 })();
