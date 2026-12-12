@@ -13556,7 +13556,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Link, { to: "/debts", className: "sl-cta", children: "\u0627\u0641\u062A\u062D \u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646" })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Go, { title: "\u0627\u0644\u0631\u0642\u0645 \u0641\u064A \u0645\u0635\u062F\u0631\u0647 \u0628\u0633", tone: "note", children: "\u0643\u0644 \u0628\u0627\u0628 \u0628\u064A\u0639\u0631\u0636 \u0645\u0635\u062F\u0631\u0647 \u0648\u062D\u0627\u0644\u062A\u0647. \u0627\u0644\u0631\u0642\u0645 \u0645\u0634 \u0645\u0643\u062A\u0648\u0628 \u0639\u0644\u0649 \u0627\u0644\u0645\u0645\u0631 \u0648\u0644\u0627 \u0639\u0644\u0649 \u0627\u0644\u0628\u0627\u0628\u060C \u0648\u0628\u064A\u0644\u0627\u0642\u064A \u0645\u0643\u0627\u0646\u0647 \u062C\u0648\u0647 \u0627\u0644\u0623\u0648\u0636\u0629 \u0627\u0644\u0644\u064A \u0645\u0635\u062F\u0631\u0647 \u0641\u064A\u0647\u0627." }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Zo, { children: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u062E\u0627\u0635\u0629 \u0628\u0633. \u0623\u0648\u0636\u0629 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0648\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643 \u0648\u0628\u062A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643. \u0627\u0644\u0623\u0631\u0628\u0639 \u0627\u0644\u062A\u0627\u0646\u064A\u0629 \u0644\u0633\u0647 \u0645\u0646 \u063A\u064A\u0631 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644." })
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Zo, { children: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646 \u0628\u062A\u062A\u0642\u0631\u0627 \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646 \u0628\u062C\u0644\u0633\u062A\u0643. \u0623\u0648\u0636\u0629 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0648\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643 \u0648\u0628\u062A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643. \u0627\u0644\u0623\u0631\u0628\u0639 \u0627\u0644\u062A\u0627\u0646\u064A\u0629 \u0644\u0633\u0647 \u0645\u0646 \u063A\u064A\u0631 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644." })
     ] });
   }
   function AccountCard({ account }) {
@@ -13669,7 +13669,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         {
           title: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646",
           fact: `${ar2(accounts.length)} \u062D\u0633\u0627\u0628 \xB7 ${ar2(openCount)} \u0645\u0641\u062A\u0648\u062D \xB7 ${ar2(payments.length)} \u062D\u0631\u0643\u0629 \u062F\u0641\u0639`,
-          intro: "\u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u062E\u0627\u0635\u0629 \u0628\u0633. \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0639\u0627\u0645\u0629 \u062F\u064A \u0645\u0641\u064A\u0634 \u0641\u064A\u0647\u0627 \u0623\u0631\u0642\u0627\u0645 \u0648\u0644\u0627 \u0623\u0633\u0645\u0627\u0621."
+          intro: "\u0627\u0644\u0644\u064A \u0639\u0644\u064A\u0651\u0627 \u0648\u0627\u0644\u0644\u064A \u0644\u064A\u0651\u0627\u060C \u0645\u0646 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629. \u0643\u0644 \u062D\u0633\u0627\u0628 \u0645\u0639\u0627\u0647 \u062A\u0627\u0631\u064A\u062E\u0647\u060C \u0648\u0643\u0644 \u062F\u0641\u0639\u0629 \u0645\u0633\u062C\u0651\u0644\u0629 \u0628\u062A\u0627\u0631\u064A\u062E\u0647\u0627."
         }
       ),
       /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-search", children: [
@@ -13895,7 +13895,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   }
   var notConnected = "\u0645\u0641\u064A\u0634 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644";
   function Dashboard() {
-    const { log } = useDebts();
+    const { log, source } = useDebts();
     const [panel, setPanel] = (0, import_react35.useState)(null);
     const [query, setQuery] = (0, import_react35.useState)("");
     const searchRef = import_react35.default.useRef(null);
@@ -13965,7 +13965,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-dash-lower", children: [
         /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("section", { className: "sl-dash-panel", "aria-labelledby": "sl-dash-activity", children: [
           /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { id: "sl-dash-activity", children: "\u0622\u062E\u0631 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062A \u0627\u0644\u0644\u064A \u0627\u062A\u0636\u0627\u0641\u062A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-dash-meta", children: "\u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0639\u0627\u0645\u0629: \u0645\u0646 \u063A\u064A\u0631 \u0628\u064A\u0627\u0646\u0627\u062A \u062F\u064A\u0648\u0646." }),
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("p", { className: "sl-dash-meta", children: [
+            "\u0622\u062E\u0631 \u0642\u0631\u0627\u0621\u0629 \u0645\u0646 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629",
+            source.readAt ? `: ${arDate(source.readAt)}` : "",
+            "."
+          ] }),
           recent.length ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("ul", { className: "sl-dash-activity", children: recent.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("span", { children: [
               kinds[entry.kind],
