@@ -15253,6 +15253,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     new MutationObserver(clean).observe(document.body, { childList: true, subtree: true });
   }
   keepInsideOneTab();
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => void 0);
+    });
+  }
   (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime34.jsx)(FileRouter, { children: /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(App, {}) }));
 })();
 /*! Bundled license information:
