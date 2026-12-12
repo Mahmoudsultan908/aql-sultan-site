@@ -13588,7 +13588,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           money(account.installment)
         ] }) : null,
         account.original && account.original !== account.amount ? /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("span", { className: "sl-tag is-quiet", children: [
-          "\u0627\u0644\u0623\u0635\u0644 ",
+          "\u0627\u0644\u0623\u0635\u0644 \u0648\u0642\u062A \u0628\u062F\u0621 \u0627\u0644\u062A\u0633\u062C\u064A\u0644 ",
           money(account.original)
         ] }) : null
       ] }),
