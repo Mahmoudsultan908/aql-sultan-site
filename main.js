@@ -12474,7 +12474,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   }
 
   // src/App.tsx
-  var import_react39 = __toESM(require_react());
+  var import_react37 = __toESM(require_react());
 
   // src/entries.ts
   var import_react31 = __toESM(require_react());
@@ -13081,7 +13081,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   }
 
   // src/MemoryRoom.tsx
-  var import_react35 = __toESM(require_react());
+  var import_react34 = __toESM(require_react());
 
   // src/memory.ts
   var STORAGE_ENTRIES = "aql.memory.entries.v1";
@@ -13246,417 +13246,44 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     ] });
   }
 
-  // src/approvals.tsx
-  var import_react34 = __toESM(require_react());
-  var import_jsx_runtime30 = __toESM(require_jsx_runtime());
-  var APPROVALS_KEY = "aql.approvals.v1";
-  var APPROVALS_EVT = "aql:approvals-changed";
-  var MEMORY_EVT = "aql:memory-changed";
-  function readLocalMemory() {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_ENTRIES);
-      const rows = raw ? JSON.parse(raw) : [];
-      return Array.isArray(rows) ? rows : [];
-    } catch {
-      return [];
-    }
-  }
-  function writeLocalMemory(rows) {
-    try {
-      window.localStorage.setItem(STORAGE_ENTRIES, JSON.stringify(rows));
-    } catch {
-    }
-    window.dispatchEvent(new CustomEvent(MEMORY_EVT));
-  }
-  function readStored() {
-    try {
-      const raw = window.localStorage.getItem(APPROVALS_KEY);
-      const rows = raw ? JSON.parse(raw) : [];
-      return Array.isArray(rows) ? rows : [];
-    } catch {
-      return [];
-    }
-  }
-  function writeStored(rows) {
-    try {
-      window.localStorage.setItem(APPROVALS_KEY, JSON.stringify(rows.slice(0, 400)));
-    } catch {
-    }
-    window.dispatchEvent(new CustomEvent(APPROVALS_EVT));
-  }
-  function newProposalId() {
-    return `ap-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  }
-  function sameEntry(a, b) {
-    return a.title === b.title && a.body === b.body && a.status === b.status && a.kind === b.kind && Boolean(a.deleted) === Boolean(b.deleted) && Boolean(a.pinned) === Boolean(b.pinned) && a.tags.join("|") === b.tags.join("|");
-  }
-  function proposalsFromEntries(incoming, current, source, reason) {
-    const batch = `${source} \xB7 ${(/* @__PURE__ */ new Date()).toISOString()}`;
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const out = [];
-    for (const entry of incoming) {
-      const existing = current.find((row) => row.id === entry.id) ?? null;
-      if (!existing) {
-        out.push({
-          id: newProposalId(),
-          batch,
-          source,
-          reason,
-          action: "create",
-          entryId: entry.id,
-          title: entry.title,
-          before: null,
-          after: entry,
-          createdAt: now,
-          status: "pending"
-        });
-        continue;
-      }
-      if (sameEntry(existing, entry)) continue;
-      out.push({
-        id: newProposalId(),
-        batch,
-        source,
-        reason,
-        action: "update",
-        entryId: entry.id,
-        title: entry.title || existing.title,
-        before: existing,
-        after: entry,
-        createdAt: now,
-        status: "pending"
-      });
-    }
-    return out;
-  }
-  function applyProposalToMemory(proposal, current) {
-    const entry = proposal.after;
-    if (proposal.action === "delete") {
-      return current.map((row) => row.id === proposal.entryId ? { ...row, deleted: true, updatedAt: (/* @__PURE__ */ new Date()).toISOString() } : row);
-    }
-    if (!entry) return current;
-    const exists = current.some((row) => row.id === entry.id);
-    if (!exists) return [{ ...entry }, ...current];
-    return current.map((row) => row.id === entry.id ? { ...entry } : row);
-  }
-  var ApprovalsContext = (0, import_react34.createContext)(null);
-  function ApprovalsProvider({ children }) {
-    const { request, email, session } = useAuth();
-    const [rows, setRows] = (0, import_react34.useState)(() => readStored());
-    (0, import_react34.useEffect)(() => {
-      const onChange = () => setRows(readStored());
-      window.addEventListener(APPROVALS_EVT, onChange);
-      return () => window.removeEventListener(APPROVALS_EVT, onChange);
-    }, []);
-    const save = (0, import_react34.useCallback)((next) => {
-      setRows(next);
-      writeStored(next);
-    }, []);
-    const propose = (0, import_react34.useCallback)((list) => {
-      if (!list.length) return;
-      save([...list, ...readStored()]);
-    }, [save]);
-    const decide = (0, import_react34.useCallback)(async (proposal, entry, status) => {
-      const all = readStored();
-      const current = readLocalMemory();
-      let result = status === "approved" ? "\u0627\u062A\u0646\u0641\u0651\u0630." : "\u0645\u0631\u0641\u0648\u0636 \u2014 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0632\u064A \u0645\u0627 \u0647\u064A.";
-      if (status === "approved") {
-        const applied = entry ? { ...proposal, after: entry } : proposal;
-        const nextMemory = applyProposalToMemory(applied, current);
-        writeLocalMemory(nextMemory);
-        if (session) {
-          try {
-            await pushRemote(request, nextMemory.filter((row) => !row.deleted));
-            result = "\u0627\u062A\u0646\u0641\u0651\u0630 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632 \u0648\u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631.";
-          } catch (error) {
-            result = `\u0627\u062A\u0646\u0641\u0651\u0630 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632\u060C \u0648\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0645\u0627 \u062A\u0645\u0651\u062A\u0634: ${error instanceof Error ? error.message : "\u062E\u0637\u0623 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641"}`;
-          }
-        } else {
-          result = "\u0627\u062A\u0646\u0641\u0651\u0630 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632. \u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0648\u0632\u0627\u0645\u0646 \u0639\u0634\u0627\u0646 \u064A\u0648\u0635\u0644 \u0644\u0644\u0633\u064A\u0631\u0641\u0631.";
-        }
-      }
-      const decidedAt = (/* @__PURE__ */ new Date()).toISOString();
-      const decidedBy = email || "\u0633\u0644\u0637\u0627\u0646";
-      save(all.map((row) => row.id === proposal.id ? { ...row, status, decidedAt, decidedBy, result, after: entry ?? row.after } : row));
-      return result;
-    }, [email, request, save, session]);
-    const approve = (0, import_react34.useCallback)((proposal) => decide(proposal, null, "approved"), [decide]);
-    const approveEdited = (0, import_react34.useCallback)((proposal, edited) => decide(proposal, edited, "approved"), [decide]);
-    const reject = (0, import_react34.useCallback)((proposal) => {
-      void decide(proposal, null, "rejected");
-    }, [decide]);
-    const approveBatch = (0, import_react34.useCallback)(async (batch) => {
-      const all = readStored();
-      const mine = all.filter((row) => row.batch === batch && row.status === "pending");
-      if (!mine.length) return "\u0645\u0641\u064A\u0634 \u0627\u0642\u062A\u0631\u0627\u062D\u0627\u062A \u0645\u0633\u062A\u0646\u064A\u0629 \u0641\u064A \u0627\u0644\u062F\u0641\u0639\u0629 \u062F\u064A.";
-      let current = readLocalMemory();
-      for (const proposal of mine) current = applyProposalToMemory(proposal, current);
-      writeLocalMemory(current);
-      let result = `\u0627\u062A\u0646\u0641\u0651\u0630 ${ar2(mine.length)} \u0627\u0642\u062A\u0631\u0627\u062D \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632.`;
-      if (session) {
-        try {
-          await pushRemote(request, current.filter((row) => !row.deleted));
-          result = `\u0627\u062A\u0646\u0641\u0651\u0630 ${ar2(mine.length)} \u0627\u0642\u062A\u0631\u0627\u062D \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632 \u0648\u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631.`;
-        } catch (error) {
-          result = `\u0627\u062A\u0646\u0641\u0651\u0630 ${ar2(mine.length)} \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632\u060C \u0648\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0645\u0627 \u062A\u0645\u0651\u062A\u0634: ${error instanceof Error ? error.message : "\u062E\u0637\u0623 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641"}`;
-        }
-      }
-      const decidedAt = (/* @__PURE__ */ new Date()).toISOString();
-      const decidedBy = email || "\u0633\u0644\u0637\u0627\u0646";
-      const ids = new Set(mine.map((row) => row.id));
-      save(all.map((row) => ids.has(row.id) ? { ...row, status: "approved", decidedAt, decidedBy, result } : row));
-      return result;
-    }, [email, request, save, session]);
-    const memo2 = (0, import_react34.useMemo)(() => ({
-      ready: true,
-      pending: rows.filter((row) => row.status === "pending"),
-      decided: rows.filter((row) => row.status !== "pending"),
-      propose,
-      approve,
-      approveEdited,
-      reject,
-      approveBatch
-    }), [rows, propose, approve, approveEdited, reject, approveBatch]);
-    return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ApprovalsContext.Provider, { value: memo2, children });
-  }
-  function useApprovals() {
-    const value = (0, import_react34.useContext)(ApprovalsContext);
-    if (!value) throw new Error("useApprovals \u0628\u0631\u0647 ApprovalsProvider");
-    return value;
-  }
-  var actionLabel = { create: "\u062A\u0633\u062C\u064A\u0644 \u062C\u062F\u064A\u062F", update: "\u062A\u0639\u062F\u064A\u0644", delete: "\u062D\u0630\u0641 \u0646\u0627\u0639\u0645" };
-  function fieldRows(proposal) {
-    const before = proposal.before;
-    const after = proposal.after;
-    const rows = [];
-    const text = (value) => value && value.trim() ? value : "\u2014";
-    const push = (label, from, to) => {
-      if (from !== to) rows.push({ label, from, to });
-    };
-    if (proposal.action === "delete") {
-      rows.push({ label: "\u0627\u0644\u062D\u0627\u0644\u0629", from: "\u062D\u064A\u0651", to: "\u0645\u062D\u0630\u0648\u0641 \u0646\u0627\u0639\u0645 (\u0628\u064A\u0631\u062C\u0639 \u0645\u0646 \u0627\u0644\u0645\u0645\u062D\u064A\u0629)" });
-      return rows;
-    }
-    push("\u0627\u0644\u0639\u0646\u0648\u0627\u0646", text(before?.title), text(after?.title));
-    push("\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644", text(before?.body), text(after?.body));
-    push("\u0627\u0644\u0646\u0648\u0639", before ? kindLabel[before.kind] : "\u2014", after ? kindLabel[after.kind] : "\u2014");
-    push("\u0627\u0644\u062D\u0627\u0644\u0629", before ? statusLabel[before.status] : "\u2014", after ? statusLabel[after.status] : "\u2014");
-    push("\u0627\u0644\u0648\u0633\u0648\u0645", before ? before.tags.join(" \xB7 ") || "\u2014" : "\u2014", after ? after.tags.join(" \xB7 ") || "\u2014" : "\u2014");
-    return rows;
-  }
-  function EditProposal({ proposal, onCancel, onSave }) {
-    const base2 = proposal.after ?? proposal.before;
-    const [entry, setEntry] = (0, import_react34.useState)(base2 ? { ...base2 } : null);
-    const [tags, setTags] = (0, import_react34.useState)(base2 ? base2.tags.join("\u060C ") : "");
-    if (!entry) return null;
-    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-editor sl-ap-edit", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h3", { className: "sl-editor-title", children: "\u0639\u062F\u0651\u0644 \u0642\u0628\u0644 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629" }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Kc, { label: "\u0627\u0644\u0639\u0646\u0648\u0627\u0646", value: entry.title, onChange: (value) => setEntry({ ...entry, title: value }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("label", { className: "sl-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644" }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("textarea", { rows: 3, value: entry.body, onChange: (event) => setEntry({ ...entry, body: event.currentTarget.value }) })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Kc, { label: "\u0648\u0633\u0648\u0645 (\u0628\u064A\u0646\u0647\u0645 \u0641\u0627\u0635\u0644\u0629)", value: tags, onChange: setTags }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-ap-choice", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0627\u0644\u0646\u0648\u0639" }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u0645\u062F\u062E\u0644", children: KINDS.map((kind) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-chip", "aria-pressed": entry.kind === kind, onClick: () => setEntry({ ...entry, kind }), children: kindLabel[kind] }, kind)) })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-ap-choice", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0627\u0644\u062D\u0627\u0644\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u062F\u062E\u0644", children: ["open", "done", "parked"].map((status) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-chip", "aria-pressed": entry.status === status, onClick: () => setEntry({ ...entry, status }), children: statusLabel[status] }, status)) })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-form-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
-          ne2,
-          {
-            variant: "primary",
-            onClick: () => onSave({
-              ...entry,
-              title: entry.title.trim(),
-              body: entry.body.trim(),
-              tags: tags.split(/[،,]/).map((tag) => tag.trim()).filter(Boolean).slice(0, 8),
-              updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-            }),
-            disabled: !entry.title.trim(),
-            children: "\u0627\u062D\u0641\u0638 \u0648\u0648\u0627\u0641\u0642"
-          }
-        ),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "ghost", onClick: onCancel, children: "\u0625\u0644\u063A\u0627\u0621" })
-      ] })
-    ] });
-  }
-  function ApprovalsRoom() {
-    const { pending, decided, approve, approveEdited, reject, approveBatch } = useApprovals();
-    const [editing, setEditing] = (0, import_react34.useState)(null);
-    const [busy, setBusy] = (0, import_react34.useState)("");
-    const [toast, setToast] = (0, import_react34.useState)("");
-    (0, import_react34.useEffect)(() => {
-      if (!toast) return;
-      const timer = setTimeout(() => setToast(""), 3600);
-      return () => clearTimeout(timer);
-    }, [toast]);
-    const batches = (0, import_react34.useMemo)(() => {
-      const map = /* @__PURE__ */ new Map();
-      for (const proposal of pending) {
-        const list = map.get(proposal.batch) ?? [];
-        list.push(proposal);
-        map.set(proposal.batch, list);
-      }
-      return [...map.entries()];
-    }, [pending]);
-    async function run(id2, work) {
-      setBusy(id2);
-      try {
-        const message = await work();
-        setToast(message);
-      } finally {
-        setBusy("");
-      }
-    }
-    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(import_jsx_runtime30.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-roombar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(Link, { to: "/hall", className: "sl-back", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
-          "\u0627\u0644\u0645\u0645\u0631"
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-roombar-name", children: "\u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A" })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
-        Fo,
-        {
-          title: "\u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A",
-          fact: `${ar2(pending.length)} \u0627\u0642\u062A\u0631\u0627\u062D \u0645\u0633\u062A\u0646\u064A \xB7 ${ar2(decided.length)} \u0642\u0631\u0627\u0631 \u0645\u0633\u062C\u0651\u0644`,
-          intro: "\u0623\u064A \u0627\u0642\u062A\u0631\u0627\u062D \u062A\u0633\u062C\u064A\u0644 \u0623\u0648 \u062A\u0639\u062F\u064A\u0644 \u0623\u0648 \u062D\u0630\u0641 \u062C\u0627\u064A \u0645\u0646 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0623\u0648 \u0645\u0646 \u0645\u0633\u0627\u0639\u062F \u0628\u064A\u0648\u0642\u0641 \u0647\u0646\u0627 \u0627\u0644\u0623\u0648\u0644. \u0628\u062A\u0634\u0648\u0641 \u0642\u0628\u0644 \u0648\u0628\u0639\u062F \u0648\u0627\u0644\u0645\u0635\u062F\u0631\u060C \u0648\u0628\u0639\u062F \u0642\u0631\u0627\u0631\u0643 \u0628\u0633 \u0628\u064A\u062A\u0643\u062A\u0628. \u0627\u0644\u0643\u062A\u0627\u0628\u0629 \u0628\u0625\u064A\u062F\u0643 \u0641\u064A \u0623\u0648\u0636\u0629 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0645\u0627\u0644\u0647\u0627\u0634 \u0639\u0644\u0627\u0642\u0629 \u0628\u0627\u0644\u0635\u0646\u062F\u0648\u0642 \u062F\u0647."
-        }
-      ),
-      pending.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u0627\u0642\u062A\u0631\u0627\u062D\u0627\u062A \u0645\u0633\u062A\u0646\u064A\u0629. \u0623\u064A \u062D\u0627\u062C\u0629 \u062C\u062F\u064A\u062F\u0629 \u062A\u064A\u062C\u064A \u0645\u0646 \u0645\u0644\u0641 \u0623\u0648 \u0645\u0646 \u0645\u0633\u0627\u0639\u062F \u0647\u062A\u0644\u0627\u0642\u064A\u0647\u0627 \u0647\u0646\u0627 \u0642\u0628\u0644 \u0645\u0627 \u062A\u0644\u0645\u0633 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A." }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "sl-ap-list", children: batches.map(([batch, list]) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { className: "sl-ap-batch", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-ap-batch-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-ap-source", children: list[0].source }),
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-ap-reason", children: list[0].reason })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("span", { className: "sl-ap-count", children: [
-            ar2(list.length),
-            " \u0627\u0642\u062A\u0631\u0627\u062D"
-          ] })
-        ] }),
-        list.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-form-actions", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
-          ne2,
-          {
-            variant: "secondary",
-            onClick: () => void run(`batch-${batch}`, () => approveBatch(batch)),
-            disabled: busy === `batch-${batch}`,
-            children: busy === `batch-${batch}` ? "\u0628\u064A\u0646\u0641\u0651\u0630\u2026" : `\u0648\u0627\u0641\u0642 \u0639\u0644\u0649 \u0627\u0644\u062F\u0641\u0639\u0629 (${ar2(list.length)})`
-          }
-        ) }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "sl-ap-items", children: list.map((proposal) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { className: "sl-ap-item", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-ap-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: `sl-tag is-${proposal.action === "create" ? "live" : proposal.action === "update" ? "quiet" : "done"}`, children: actionLabel[proposal.action] }),
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h3", { className: "sl-ap-title", children: proposal.title || proposal.entryId }),
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("time", { className: "sl-mem-when", dateTime: proposal.createdAt, children: [
-              arDate(proposal.createdAt),
-              " \xB7 ",
-              arTime(proposal.createdAt)
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("table", { className: "sl-ap-diff", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("tr", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("th", { scope: "col", children: "\u0627\u0644\u062D\u0642\u0644" }),
-              /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("th", { scope: "col", children: "\u0642\u0628\u0644" }),
-              /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("th", { scope: "col", children: "\u0628\u0639\u062F" })
-            ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("tbody", { children: fieldRows(proposal).map((row) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("tr", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("th", { scope: "row", children: row.label }),
-              /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("td", { children: row.from }),
-              /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("td", { children: row.to })
-            ] }, row.label)) })
-          ] }),
-          editing === proposal.id ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
-            EditProposal,
-            {
-              proposal,
-              onCancel: () => setEditing(null),
-              onSave: (entry) => void run(proposal.id, async () => {
-                const message = await approveEdited(proposal, entry);
-                setEditing(null);
-                return message;
-              })
-            }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-ap-actions", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
-              ne2,
-              {
-                variant: "primary",
-                onClick: () => void run(proposal.id, () => approve(proposal)),
-                disabled: busy === proposal.id,
-                children: busy === proposal.id ? "\u0628\u064A\u0646\u0641\u0651\u0630\u2026" : "\u0645\u0648\u0627\u0641\u0642\u0629"
-              }
-            ),
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "secondary", onClick: () => setEditing(proposal.id), disabled: Boolean(busy), children: "\u062A\u0639\u062F\u064A\u0644 \u062B\u0645 \u0645\u0648\u0627\u0641\u0642\u0629" }),
-            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "ghost", onClick: () => reject(proposal), disabled: Boolean(busy), children: "\u0631\u0641\u0636" })
-          ] })
-        ] }, proposal.id)) })
-      ] }, batch)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { className: "sl-block-title", children: "\u0633\u062C\u0644 \u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-block-sub", children: "\u0645\u064A\u0646 \u0648\u0627\u0641\u0642 \u0648\u0625\u0645\u062A\u0649 \u0648\u0627\u0644\u0646\u062A\u064A\u062C\u0629" })
-        ] }),
-        decided.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "sl-ap-log", children: decided.slice(0, 20).map((proposal) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: `sl-tag ${proposal.status === "approved" ? "is-done" : "is-quiet"}`, children: proposal.status === "approved" ? "\u0627\u062A\u0648\u0627\u0641\u0642" : "\u0627\u062A\u0631\u0641\u0636" }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-ap-log-title", children: proposal.title || proposal.entryId }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("span", { className: "sl-ap-log-who", children: [
-            proposal.decidedBy ?? "\u2014",
-            " \xB7 ",
-            proposal.decidedAt ? `${arDate(proposal.decidedAt)} \xB7 ${arTime(proposal.decidedAt)}` : "\u2014"
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-ap-log-result", children: proposal.result ?? "" })
-        ] }, proposal.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-sync-hint", children: "\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u0642\u0631\u0627\u0631\u0627\u062A. \u0623\u0648\u0644 \u0645\u0627 \u062A\u0648\u0627\u0641\u0642 \u0623\u0648 \u062A\u0631\u0641\u0636\u060C \u0627\u0644\u0633\u0637\u0631 \u0628\u064A\u0638\u0647\u0631 \u0647\u0646\u0627 \u0628\u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0648\u0642\u062A \u0648\u0627\u0644\u0646\u062A\u064A\u062C\u0629." })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Zo, { children: "\u0627\u0644\u0627\u0642\u062A\u0631\u0627\u062D \u0627\u0644\u0645\u0633\u062A\u0646\u064A \u0645\u0634 \u0628\u064A\u063A\u064A\u0651\u0631 \u0623\u064A \u0628\u064A\u0627\u0646\u0627\u062A. \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0628\u062A\u0646\u0641\u0651\u0630 \u0645\u0631\u0629 \u0648\u0627\u062D\u062F\u0629 \u0628\u0633\u060C \u0648\u0627\u0644\u0631\u0641\u0636 \u0628\u064A\u0633\u064A\u0628 \u0643\u0644 \u062D\u0627\u062C\u0629 \u0632\u064A \u0645\u0627 \u0647\u064A." }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Jo, { children: "\u0643\u0644 \u0642\u0631\u0627\u0631 \u0647\u0646\u0627 \u0645\u062D\u0641\u0648\u0638 \u0628\u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0648\u0642\u062A\u060C \u0648\u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0627 \u0628\u062A\u062A\u0643\u062A\u0628\u0634 \u0642\u0628\u0644 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629." }),
-      toast ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-toast", role: "status", children: toast }) : null
-    ] });
-  }
-
   // src/MemoryRoom.tsx
-  var import_jsx_runtime31 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime30 = __toESM(require_jsx_runtime());
   function PinIcon({ filled }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("svg", { viewBox: "0 0 24 24", width: "15", height: "15", fill: filled ? "currentColor" : "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("path", { d: "M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z" }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("path", { d: "M12 14v7" })
+    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("svg", { viewBox: "0 0 24 24", width: "15", height: "15", fill: filled ? "currentColor" : "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("path", { d: "M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z" }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("path", { d: "M12 14v7" })
     ] });
   }
   function EntryCard({ entry, confirm, onEdit, onPin, onRemove, onRestore }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("li", { className: `sl-mem${entry.pinned ? " is-pinned" : ""}${entry.deleted ? " is-gone" : ""}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-mem-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: `sl-mem-kind is-${entry.kind}`, children: kindLabel[entry.kind] }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("h3", { className: "sl-mem-title", children: entry.title }),
-        entry.pinned && !entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "sl-mem-pin", title: "\u0645\u062B\u0628\u0651\u062A", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(PinIcon, { filled: true }) }) : null
+    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { className: `sl-mem${entry.pinned ? " is-pinned" : ""}${entry.deleted ? " is-gone" : ""}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-mem-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: `sl-mem-kind is-${entry.kind}`, children: kindLabel[entry.kind] }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h3", { className: "sl-mem-title", children: entry.title }),
+        entry.pinned && !entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-mem-pin", title: "\u0645\u062B\u0628\u0651\u062A", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(PinIcon, { filled: true }) }) : null
       ] }),
-      entry.body ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-mem-body", children: entry.body }) : null,
-      entry.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("ul", { className: "sl-mem-tags", children: entry.tags.map((tag) => /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("li", { children: tag }, tag)) }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-mem-foot", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: `sl-tag ${entry.status === "done" ? "is-done" : entry.status === "open" ? "is-live" : "is-quiet"}`, children: statusLabel[entry.status] }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("span", { className: "sl-mem-when", children: [
+      entry.body ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-mem-body", children: entry.body }) : null,
+      entry.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "sl-mem-tags", children: entry.tags.map((tag) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("li", { children: tag }, tag)) }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-mem-foot", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: `sl-tag ${entry.status === "done" ? "is-done" : entry.status === "open" ? "is-live" : "is-quiet"}`, children: statusLabel[entry.status] }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("span", { className: "sl-mem-when", children: [
           arDate(entry.updatedAt),
           " \xB7 ",
           arTime(entry.updatedAt)
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { className: "sl-mem-tools", children: entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: onRestore, children: "\u0631\u062C\u0651\u0639\u0647" }) : /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: onEdit, children: "\u0639\u062F\u0651\u0644" }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("button", { type: "button", className: "sl-icon-btn", onClick: onPin, "aria-pressed": entry.pinned, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(PinIcon, { filled: entry.pinned }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: entry.pinned ? "\u0645\u062B\u0628\u0651\u062A" : "\u062B\u0628\u0651\u062A" })
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-mem-tools", children: entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: onRestore, children: "\u0631\u062C\u0651\u0639\u0647" }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(import_jsx_runtime30.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: onEdit, children: "\u0639\u062F\u0651\u0644" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("button", { type: "button", className: "sl-icon-btn", onClick: onPin, "aria-pressed": entry.pinned, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(PinIcon, { filled: entry.pinned }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: entry.pinned ? "\u0645\u062B\u0628\u0651\u062A" : "\u062B\u0628\u0651\u062A" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: `sl-icon-btn${confirm ? " is-danger" : ""}`, onClick: onRemove, children: confirm ? "\u0645\u062A\u0623\u0643\u062F\u061F \u0627\u0645\u0633\u062D" : "\u0627\u0645\u0633\u062D" })
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: `sl-icon-btn${confirm ? " is-danger" : ""}`, onClick: onRemove, children: confirm ? "\u0645\u062A\u0623\u0643\u062F\u061F \u0627\u0645\u0633\u062D" : "\u0627\u0645\u0633\u062D" })
       ] }) })
     ] });
   }
   function Editor({ draft, onSave, onCancel }) {
-    const [entry, setEntry] = (0, import_react35.useState)(draft);
-    const [tags, setTags] = (0, import_react35.useState)(draft.tags.join("\u060C "));
+    const [entry, setEntry] = (0, import_react34.useState)(draft);
+    const [tags, setTags] = (0, import_react34.useState)(draft.tags.join("\u060C "));
     function save() {
       const title = entry.title.trim();
       if (!title) return;
@@ -13668,9 +13295,9 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
       });
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-editor", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("h2", { className: "sl-editor-title", children: draft.title ? "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u062F\u062E\u0644" : "\u0645\u062F\u062E\u0644 \u062C\u062F\u064A\u062F" }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-editor", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { className: "sl-editor-title", children: draft.title ? "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u062F\u062E\u0644" : "\u0645\u062F\u062E\u0644 \u062C\u062F\u064A\u062F" }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
         Zc,
         {
           label: "\u0627\u0644\u0646\u0648\u0639",
@@ -13679,13 +13306,13 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           onChange: (value) => setEntry({ ...entry, kind: value })
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Kc, { label: "\u0627\u0644\u0639\u0646\u0648\u0627\u0646", value: entry.title, onChange: (value) => setEntry({ ...entry, title: value }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("label", { className: "sl-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644" }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("textarea", { rows: 4, value: entry.body, onChange: (event) => setEntry({ ...entry, body: event.currentTarget.value }), placeholder: "\u0644\u064A\u0647\u061F \u0648\u0644\u0645\u064A\u0646\u061F \u0648\u0625\u064A\u0647 \u0627\u0644\u062E\u0637\u0648\u0629 \u0627\u0644\u0644\u064A \u0628\u0639\u062F\u0647\u0627\u061F" })
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Kc, { label: "\u0627\u0644\u0639\u0646\u0648\u0627\u0646", value: entry.title, onChange: (value) => setEntry({ ...entry, title: value }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("label", { className: "sl-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("textarea", { rows: 4, value: entry.body, onChange: (event) => setEntry({ ...entry, body: event.currentTarget.value }), placeholder: "\u0644\u064A\u0647\u061F \u0648\u0644\u0645\u064A\u0646\u061F \u0648\u0625\u064A\u0647 \u0627\u0644\u062E\u0637\u0648\u0629 \u0627\u0644\u0644\u064A \u0628\u0639\u062F\u0647\u0627\u061F" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Kc, { label: "\u0648\u0633\u0648\u0645 (\u0628\u064A\u0646\u0647\u0645 \u0641\u0627\u0635\u0644\u0629)", value: tags, onChange: setTags }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Kc, { label: "\u0648\u0633\u0648\u0645 (\u0628\u064A\u0646\u0647\u0645 \u0641\u0627\u0635\u0644\u0629)", value: tags, onChange: setTags }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
         Zc,
         {
           label: "\u0627\u0644\u062D\u0627\u0644\u0629",
@@ -13698,18 +13325,18 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           onChange: (value) => setEntry({ ...entry, status: value })
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("label", { className: "sl-check", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("input", { type: "checkbox", checked: entry.pinned, onChange: (event) => setEntry({ ...entry, pinned: event.currentTarget.checked }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "\u062B\u0628\u0651\u062A\u0647 \u0641\u0648\u0642" })
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("label", { className: "sl-check", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("input", { type: "checkbox", checked: entry.pinned, onChange: (event) => setEntry({ ...entry, pinned: event.currentTarget.checked }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u062B\u0628\u0651\u062A\u0647 \u0641\u0648\u0642" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-form-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ne2, { variant: "primary", onClick: save, disabled: !entry.title.trim(), children: "\u0627\u062D\u0641\u0638" }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ne2, { variant: "ghost", onClick: onCancel, children: "\u0625\u0644\u063A\u0627\u0621" })
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "primary", onClick: save, disabled: !entry.title.trim(), children: "\u0627\u062D\u0641\u0638" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "ghost", onClick: onCancel, children: "\u0625\u0644\u063A\u0627\u0621" })
       ] })
     ] });
   }
   function useStoredState(key, initial) {
-    const [value, setValue] = (0, import_react35.useState)(() => {
+    const [value, setValue] = (0, import_react34.useState)(() => {
       try {
         const raw = window.localStorage.getItem(key);
         return raw ? JSON.parse(raw) : initial;
@@ -13717,7 +13344,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         return initial;
       }
     });
-    const set = (0, import_react35.useCallback)((next) => {
+    const set = (0, import_react34.useCallback)((next) => {
       setValue(next);
       try {
         window.localStorage.setItem(key, JSON.stringify(next));
@@ -13731,22 +13358,22 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const blob = new Blob([text], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const stamp2 = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(/* @__PURE__ */ new Date());
+    const stamp = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(/* @__PURE__ */ new Date());
     link.href = url;
-    link.download = `aql-sultan-backup-${stamp2}.json`;
+    link.download = `aql-sultan-backup-${stamp}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4e3);
   }
-  function ImportBlock({ rows, onProposed }) {
-    const { propose } = useApprovals();
-    const [pending, setPending] = (0, import_react35.useState)(null);
-    const [problem, setProblem] = (0, import_react35.useState)("");
-    const [reading, setReading] = (0, import_react35.useState)(false);
-    const [busy, setBusy] = (0, import_react35.useState)(false);
-    const inputRef = import_react35.default.useRef(null);
-    const stats = (0, import_react35.useMemo)(() => {
+  function ImportBlock({ rows, onDone }) {
+    const { session, request } = useAuth();
+    const [pending, setPending] = (0, import_react34.useState)(null);
+    const [problem, setProblem] = (0, import_react34.useState)("");
+    const [reading, setReading] = (0, import_react34.useState)(false);
+    const [busy, setBusy] = (0, import_react34.useState)(false);
+    const inputRef = import_react34.default.useRef(null);
+    const stats = (0, import_react34.useMemo)(() => {
       if (!pending) return null;
       const known = new Set(rows.map((row) => row.id));
       const fresh = pending.entries.filter((entry) => !known.has(entry.id));
@@ -13785,15 +13412,18 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         setReading(false);
       }
     }
-    function confirm() {
+    async function confirm() {
       if (!pending) return;
       setProblem("");
       setBusy(true);
       try {
-        const list = proposalsFromEntries(pending.entries, rows, `\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0644\u0641: ${pending.name}`, "\u0645\u062F\u062E\u0644\u0627\u062A \u062C\u0627\u064A\u0629 \u0645\u0646 \u0645\u0644\u0641 \u0646\u0633\u062E\u0629 \u0628\u0631\u0647 \u0627\u0644\u0635\u0641\u062D\u0629.");
-        if (!list.length) throw new Error("\u0645\u0641\u064A\u0634 \u0641\u0631\u0642 \u0628\u064A\u0646 \u0627\u0644\u0645\u0644\u0641 \u0648\u0627\u0644\u0644\u064A \u0639\u0646\u062F\u0643 \u2014 \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0645\u062D\u062A\u0627\u062C\u0629 \u0645\u0648\u0627\u0641\u0642\u0629.");
-        propose(list);
-        onProposed(`\u0631\u0627\u062D\u062A ${ar2(list.length)} \u0627\u0642\u062A\u0631\u0627\u062D \u0644\u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A. \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0627\u062A\u0643\u062A\u0628\u062A \u0642\u0628\u0644 \u0645\u0648\u0627\u0641\u0642\u062A\u0643.`);
+        if (!session) throw new Error("\u0645\u062D\u062A\u0627\u062C \u062A\u0633\u062C\u064A\u0644 \u062F\u062E\u0648\u0644 \u0642\u0628\u0644 \u0627\u0644\u0627\u0633\u062A\u064A\u0631\u0627\u062F.");
+        const merged = mergeEntries(rows, pending.entries);
+        await syncBoth(request, merged);
+        const idea = pending.entries.filter((entry) => entry.kind === "idea").length;
+        const decision = pending.entries.filter((entry) => entry.kind === "decision").length;
+        const note = pending.entries.filter((entry) => entry.kind === "note").length;
+        onDone(merged, `\u0627\u062A\u0633\u062A\u0648\u0631\u062F ${ar2(pending.entries.length)} \u0645\u062F\u062E\u0644: ${ar2(idea)} \u0641\u0643\u0631\u0629 \xB7 ${ar2(decision)} \u0642\u0631\u0627\u0631 \xB7 ${ar2(note)} \u0645\u0644\u0627\u062D\u0638\u0629.`);
         setPending(null);
       } catch (error) {
         setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0627 \u062A\u0645\u0651\u0634. \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0627\u062A\u0643\u062A\u0628\u062A.");
@@ -13801,15 +13431,15 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         setBusy(false);
       }
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-block", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-block-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("h2", { className: "sl-block-title", children: "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0644\u0641" }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "sl-block-sub", children: "\u0645\u0644\u0641 JSON \u0628\u0635\u064A\u063A\u0629 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" })
+    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { className: "sl-block-title", children: "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0644\u0641" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-block-sub", children: "\u0645\u0644\u0641 JSON \u0628\u0635\u064A\u063A\u0629 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-sync-hint", children: "\u0627\u0631\u0641\u0639 \u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629\u060C \u0648\u0647\u062A\u0634\u0648\u0641 \u0639\u062F\u062F \u0627\u0644\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0644\u064A \u0647\u062A\u062F\u062E\u0644. \u0627\u0644\u0645\u0644\u0641 \u0628\u064A\u0631\u0648\u062D \u0644\u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A \u0642\u0628\u0644 \u0623\u064A \u0643\u062A\u0627\u0628\u0629\u060C \u0648\u0628\u0639\u062F \u0645\u0648\u0627\u0641\u0642\u062A\u0643 \u0628\u0633 \u0628\u064A\u062A\u0643\u062A\u0628\u060C \u0648\u0627\u0644\u0623\u0643\u0648\u0627\u062F \u0627\u0644\u062B\u0627\u0628\u062A\u0629 \u0628\u062A\u0645\u0646\u0639 \u0627\u0644\u062A\u0643\u0631\u0627\u0631 \u0644\u0648 \u0631\u0641\u0639\u062A \u0646\u0641\u0633 \u0627\u0644\u0645\u0644\u0641 \u062A\u0627\u0646\u064A." }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-form-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => inputRef.current?.click(), disabled: reading || busy, children: reading ? "\u0628\u064A\u0642\u0631\u0627 \u0627\u0644\u0645\u0644\u0641\u2026" : "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0644\u0641" }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-sync-hint", children: "\u0627\u0631\u0641\u0639 \u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629\u060C \u0648\u0647\u062A\u0634\u0648\u0641 \u0639\u062F\u062F \u0627\u0644\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0644\u064A \u0647\u062A\u062F\u062E\u0644 \u0642\u0628\u0644 \u0623\u064A \u0643\u062A\u0627\u0628\u0629. \u0645\u0641\u064A\u0634 \u0623\u064A \u062D\u0627\u062C\u0629 \u0628\u062A\u062A\u0643\u062A\u0628 \u063A\u064A\u0631 \u0628\u0639\u062F \u0627\u0644\u062A\u0623\u0643\u064A\u062F\u060C \u0648\u0627\u0644\u0623\u0643\u0648\u0627\u062F \u0627\u0644\u062B\u0627\u0628\u062A\u0629 \u0628\u062A\u0645\u0646\u0639 \u0627\u0644\u062A\u0643\u0631\u0627\u0631 \u0644\u0648 \u0631\u0641\u0639\u062A \u0646\u0641\u0633 \u0627\u0644\u0645\u0644\u0641 \u062A\u0627\u0646\u064A." }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => inputRef.current?.click(), disabled: reading || busy, children: reading ? "\u0628\u064A\u0642\u0631\u0627 \u0627\u0644\u0645\u0644\u0641\u2026" : "\u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0645\u0644\u0641" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
           "input",
           {
             ref: inputRef,
@@ -13821,25 +13451,25 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           }
         )
       ] }),
-      problem ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
-      pending && stats ? /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-import", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-import-name", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("bdi", { children: pending.name }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("ul", { className: "sl-import-stats", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "\u0625\u062C\u0645\u0627\u0644\u064A \u0641\u064A \u0627\u0644\u0645\u0644\u0641" }),
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("b", { children: ar2(stats.total) })
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
+      pending && stats ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-import", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-import-name", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("bdi", { children: pending.name }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("ul", { className: "sl-import-stats", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0625\u062C\u0645\u0627\u0644\u064A \u0641\u064A \u0627\u0644\u0645\u0644\u0641" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(stats.total) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "\u0647\u064A\u062F\u062E\u0644 \u062C\u062F\u064A\u062F" }),
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("b", { children: ar2(stats.fresh) })
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0647\u064A\u062F\u062E\u0644 \u062C\u062F\u064A\u062F" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(stats.fresh) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "\u0645\u0648\u062C\u0648\u062F \u0639\u0646\u062F\u0643 \u0628\u0627\u0644\u0641\u0639\u0644" }),
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("b", { children: ar2(stats.dup) })
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0645\u0648\u062C\u0648\u062F \u0639\u0646\u062F\u0643 \u0628\u0627\u0644\u0641\u0639\u0644" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(stats.dup) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: "\u0641\u0643\u0631\u0629 / \u0642\u0631\u0627\u0631 / \u0645\u0644\u0627\u062D\u0638\u0629" }),
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("b", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { children: "\u0641\u0643\u0631\u0629 / \u0642\u0631\u0627\u0631 / \u0645\u0644\u0627\u062D\u0638\u0629" }),
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("b", { children: [
               ar2(stats.byKind.idea),
               " / ",
               ar2(stats.byKind.decision),
@@ -13847,22 +13477,22 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
               ar2(stats.byKind.note)
             ] })
           ] }),
-          stats.groups.filter((group) => group.count > 0).map((group) => /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("span", { children: [
+          stats.groups.filter((group) => group.count > 0).map((group) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("span", { children: [
               "\u0645\u0648\u0633\u0648\u0645 \xAB",
               group.label,
               "\xBB"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("b", { children: ar2(group.count) })
+            /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("b", { children: ar2(group.count) })
           ] }, group.label))
         ] }),
-        stats.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("p", { className: "sl-form-hint", children: [
+        stats.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("p", { className: "sl-form-hint", children: [
           "\u0623\u0643\u062A\u0631 \u0627\u0644\u0648\u0633\u0648\u0645: ",
           stats.tags.map(([tag, count]) => `${tag} (${ar2(count)})`).join(" \xB7 ")
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-form-actions", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => confirm(), disabled: busy, children: busy ? "\u0628\u064A\u0631\u0627\u062C\u0639\u2026" : "\u0627\u0628\u0639\u062A \u0644\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-btn", onClick: () => {
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-form-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => void confirm(), disabled: busy, children: busy ? "\u0628\u064A\u0633\u062A\u0648\u0631\u062F\u2026" : "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0627\u0633\u062A\u064A\u0631\u0627\u062F" }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-btn", onClick: () => {
             setPending(null);
             setProblem("");
           }, disabled: busy, children: "\u0625\u0644\u063A\u0627\u0621" })
@@ -13872,21 +13502,15 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   }
   function MemoryRoom() {
     const [entries, setEntries, saved] = useStoredState(STORAGE_ENTRIES, []);
-    const { propose } = useApprovals();
-    (0, import_react35.useEffect)(() => {
-      const onChange = () => setEntries(readLocalMemory());
-      window.addEventListener(MEMORY_EVT, onChange);
-      return () => window.removeEventListener(MEMORY_EVT, onChange);
-    }, [setEntries]);
     const [lastSync, setLastSync] = useStoredState(STORAGE_LAST_SYNC, null);
-    const [kind, setKind] = (0, import_react35.useState)("all");
-    const [query, setQuery] = (0, import_react35.useState)("");
-    const [showDeleted, setShowDeleted] = (0, import_react35.useState)(false);
-    const [draft, setDraft] = (0, import_react35.useState)(null);
-    const [confirmId, setConfirmId] = (0, import_react35.useState)(null);
-    const [paste, setPaste] = (0, import_react35.useState)("");
-    const [toast, setToast] = (0, import_react35.useState)("");
-    (0, import_react35.useEffect)(() => {
+    const [kind, setKind] = (0, import_react34.useState)("all");
+    const [query, setQuery] = (0, import_react34.useState)("");
+    const [showDeleted, setShowDeleted] = (0, import_react34.useState)(false);
+    const [draft, setDraft] = (0, import_react34.useState)(null);
+    const [confirmId, setConfirmId] = (0, import_react34.useState)(null);
+    const [paste, setPaste] = (0, import_react34.useState)("");
+    const [toast, setToast] = (0, import_react34.useState)("");
+    (0, import_react34.useEffect)(() => {
       if (!toast) return;
       const timer = setTimeout(() => setToast(""), 3200);
       return () => clearTimeout(timer);
@@ -13899,7 +13523,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       note: live.filter((entry) => entry.kind === "note").length
     };
     const gone = rows.length - live.length;
-    const shown = (0, import_react35.useMemo)(() => {
+    const shown = (0, import_react34.useMemo)(() => {
       const q2 = normalize(query);
       return rows.filter((entry) => showDeleted ? entry.deleted : !entry.deleted).filter((entry) => kind === "all" || entry.kind === kind).filter((entry) => {
         if (!q2) return true;
@@ -13930,27 +13554,23 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     function restore() {
       try {
         const imported = parseBackup(paste);
-        const list = proposalsFromEntries(imported, rows, "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0646\u0633\u062E\u0629 \u0645\u0644\u0635\u0648\u0642\u0629", "\u0645\u062F\u062E\u0644\u0627\u062A \u0645\u0646 \u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u0627\u062A\u0644\u0635\u0642\u062A \u0641\u064A \u0623\u0648\u0636\u0629 \u0627\u0644\u0630\u0627\u0643\u0631\u0629.");
-        if (!list.length) {
-          setToast("\u0645\u0641\u064A\u0634 \u0641\u0631\u0642 \u0628\u064A\u0646 \u0627\u0644\u0646\u0633\u062E\u0629 \u0648\u0627\u0644\u0644\u064A \u0639\u0646\u062F\u0643 \u2014 \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0645\u062D\u062A\u0627\u062C\u0629 \u0645\u0648\u0627\u0641\u0642\u0629.");
-          return;
-        }
-        propose(list);
+        const merged = mergeEntries(rows, imported);
+        setEntries(merged);
         setPaste("");
-        setToast(`\u0631\u0627\u062D\u062A ${ar2(list.length)} \u0627\u0642\u062A\u0631\u0627\u062D \u0644\u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A.`);
+        setToast(`\u0627\u062A\u0642\u0631\u0623 ${ar2(imported.length)} \u0645\u062F\u062E\u0644\u060C \u0648\u0628\u0642\u0649 \u0639\u0646\u062F\u0643 ${ar2(merged.length)}.`);
       } catch (error) {
         setToast(error instanceof Error ? `\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0645\u0642\u0631\u0648\u0621: ${error.message}` : "\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0645\u0642\u0631\u0648\u0621.");
       }
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-roombar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(Link, { to: "/hall", className: "sl-back", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
+    return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(import_jsx_runtime30.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-roombar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(Link, { to: "/hall", className: "sl-back", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
           "\u0627\u0644\u0645\u0645\u0631"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "sl-roombar-name", children: "\u0630\u0627\u0643\u0631\u0629 \u0633\u0644\u0637\u0627\u0646" })
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "sl-roombar-name", children: "\u0630\u0627\u0643\u0631\u0629 \u0633\u0644\u0637\u0627\u0646" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
         Fo,
         {
           title: "\u0630\u0627\u0643\u0631\u0629 \u0633\u0644\u0637\u0627\u0646",
@@ -13958,21 +13578,21 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           intro: "\u0643\u0644 \u0641\u0643\u0631\u0629 \u0648\u0643\u0644 \u0642\u0631\u0627\u0631 \u0628\u062A\u0643\u062A\u0628\u0647 \u0628\u0646\u0641\u0633\u0643. \u0628\u064A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643 \u0623\u0648\u0644 \u0645\u0627 \u062A\u0643\u062A\u0628\u0647\u060C \u0648\u0628\u064A\u062A\u0646\u0632\u0651\u0644 \u0641\u064A \u0646\u0633\u062E\u0629 \u062A\u0642\u062F\u0631 \u062A\u062D\u062A\u0641\u0638 \u0628\u064A\u0647\u0627 \u0628\u0631\u0647 \u0627\u0644\u062C\u0647\u0627\u0632."
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-mem-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ne2, { variant: "primary", onClick: () => setDraft(emptyDraft()), disabled: draft !== null, children: "+ \u0645\u062F\u062E\u0644 \u062C\u062F\u064A\u062F" }),
-        gone > 0 ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-btn is-ghost", "aria-pressed": showDeleted, onClick: () => setShowDeleted(!showDeleted), children: showDeleted ? "\u0631\u062C\u0651\u0639 \u0644\u0644\u062D\u064A\u0651" : `\u0627\u0644\u0645\u0645\u062D\u064A\u0629 (${ar2(gone)})` }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-mem-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "primary", onClick: () => setDraft(emptyDraft()), disabled: draft !== null, children: "+ \u0645\u062F\u062E\u0644 \u062C\u062F\u064A\u062F" }),
+        gone > 0 ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-btn is-ghost", "aria-pressed": showDeleted, onClick: () => setShowDeleted(!showDeleted), children: showDeleted ? "\u0631\u062C\u0651\u0639 \u0644\u0644\u062D\u064A\u0651" : `\u0627\u0644\u0645\u0645\u062D\u064A\u0629 (${ar2(gone)})` }) : null
       ] }),
-      draft ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Editor, { draft, onSave: upsert, onCancel: () => setDraft(null) }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-search", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("svg", { className: "sl-search-ic", viewBox: "0 0 24 24", width: "18", height: "18", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", "aria-hidden": "true", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("circle", { cx: "11", cy: "11", r: "6.5" }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("path", { d: "M16 16l4 4" })
+      draft ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Editor, { draft, onSave: upsert, onCancel: () => setDraft(null) }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-search", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("svg", { className: "sl-search-ic", viewBox: "0 0 24 24", width: "18", height: "18", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", "aria-hidden": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("circle", { cx: "11", cy: "11", r: "6.5" }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("path", { d: "M16 16l4 4" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("input", { type: "search", value: query, onChange: (event) => setQuery(event.currentTarget.value), placeholder: "\u062F\u0648\u0651\u0631 \u0641\u064A \u0623\u0641\u0643\u0627\u0631\u0643 \u0648\u0642\u0631\u0627\u0631\u0627\u062A\u0643", "aria-label": "\u0628\u062D\u062B \u0641\u064A \u0627\u0644\u0630\u0627\u0643\u0631\u0629", dir: "rtl" }),
-        query ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-search-clear", onClick: () => setQuery(""), "aria-label": "\u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B", children: "\xD7" }) : null
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("input", { type: "search", value: query, onChange: (event) => setQuery(event.currentTarget.value), placeholder: "\u062F\u0648\u0651\u0631 \u0641\u064A \u0623\u0641\u0643\u0627\u0631\u0643 \u0648\u0642\u0631\u0627\u0631\u0627\u062A\u0643", "aria-label": "\u0628\u062D\u062B \u0641\u064A \u0627\u0644\u0630\u0627\u0643\u0631\u0629", dir: "rtl" }),
+        query ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-search-clear", onClick: () => setQuery(""), "aria-label": "\u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B", children: "\xD7" }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { className: "sl-filters", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u0645\u062F\u062E\u0644", children: [["all", "\u0627\u0644\u0643\u0644"], ...KINDS.map((key) => [key, kindLabel[key]])].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("button", { type: "button", className: "sl-chip", "aria-pressed": kind === value, onClick: () => setKind(value), children: label }, value)) }) }),
-      shown.length ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("ul", { className: "sl-mem-list", children: shown.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-filters", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u0645\u062F\u062E\u0644", children: [["all", "\u0627\u0644\u0643\u0644"], ...KINDS.map((key) => [key, kindLabel[key]])].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("button", { type: "button", className: "sl-chip", "aria-pressed": kind === value, onClick: () => setKind(value), children: label }, value)) }) }),
+      shown.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "sl-mem-list", children: shown.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
         EntryCard,
         {
           entry,
@@ -13983,36 +13603,40 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           onRestore: () => patch(entry, { deleted: false })
         },
         entry.id
-      )) }) : /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-empty", children: rows.length ? "\u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644 \u0645\u0637\u0627\u0628\u0642. \u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0631\u062C\u0651\u0639 \u0627\u0644\u0641\u0644\u0627\u062A\u0631 \u0644\u0644\u0643\u0644." : "\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0645\u0643\u062A\u0648\u0628\u0629. \u0627\u0628\u062F\u0623 \u0628\u0623\u0648\u0644 \u0641\u0643\u0631\u0629 \u0623\u0648 \u0623\u0648\u0644 \u0642\u0631\u0627\u0631." }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-block", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-block-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("h2", { className: "sl-block-title", children: "\u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("span", { className: "sl-block-sub", children: [
+      )) }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-empty", children: rows.length ? "\u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644 \u0645\u0637\u0627\u0628\u0642. \u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0631\u062C\u0651\u0639 \u0627\u0644\u0641\u0644\u0627\u062A\u0631 \u0644\u0644\u0643\u0644." : "\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0645\u0643\u062A\u0648\u0628\u0629. \u0627\u0628\u062F\u0623 \u0628\u0623\u0648\u0644 \u0641\u0643\u0631\u0629 \u0623\u0648 \u0623\u0648\u0644 \u0642\u0631\u0627\u0631." }),
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "sl-block-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { className: "sl-block-title", children: "\u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("span", { className: "sl-block-sub", children: [
             ar2(rows.length),
             " \u0645\u062F\u062E\u0644 \u0641\u064A \u0627\u0644\u0646\u0633\u062E\u0629"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-sync-hint", children: "\u0646\u0632\u0651\u0644 \u0627\u0644\u0646\u0633\u062E\u0629 \u0643\u0645\u0644\u0641 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643. \u062F\u0647 \u0646\u0633\u062E\u0629 \u0643\u0627\u0645\u0644\u0629 \u0645\u0646 \u0643\u0644 \u0627\u0644\u0645\u062F\u0627\u062E\u0644\u060C \u0628\u062A\u0631\u062C\u0651\u0639\u0647\u0627 \u0641\u064A \u0623\u064A \u0648\u0642\u062A." }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ne2, { variant: "primary", onClick: () => downloadBackup(rows), children: "\u0646\u0632\u0651\u0644 \u0627\u0644\u0646\u0633\u062E\u0629 (JSON)" }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(qc, { text: backupText(rows), label: "\u0627\u0646\u0633\u062E \u0627\u0644\u0646\u0633\u062E\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("details", { className: "sl-read", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("summary", { children: "\u0627\u0639\u0631\u0636 \u0646\u0635 \u0627\u0644\u0646\u0633\u062E\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("pre", { className: "sl-backup", dir: "ltr", children: backupText(rows) })
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { className: "sl-sync-hint", children: "\u0646\u0632\u0651\u0644 \u0627\u0644\u0646\u0633\u062E\u0629 \u0643\u0645\u0644\u0641 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643. \u062F\u0647 \u0646\u0633\u062E\u0629 \u0643\u0627\u0645\u0644\u0629 \u0645\u0646 \u0643\u0644 \u0627\u0644\u0645\u062F\u0627\u062E\u0644\u060C \u0628\u062A\u0631\u062C\u0651\u0639\u0647\u0627 \u0641\u064A \u0623\u064A \u0648\u0642\u062A." }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "primary", onClick: () => downloadBackup(rows), children: "\u0646\u0632\u0651\u0644 \u0627\u0644\u0646\u0633\u062E\u0629 (JSON)" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(qc, { text: backupText(rows), label: "\u0627\u0646\u0633\u062E \u0627\u0644\u0646\u0633\u062E\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("details", { className: "sl-read", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("summary", { children: "\u0627\u0639\u0631\u0636 \u0646\u0635 \u0627\u0644\u0646\u0633\u062E\u0629" }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("pre", { className: "sl-backup", dir: "ltr", children: backupText(rows) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("details", { className: "sl-read", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("summary", { children: "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0646\u0633\u062E\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("textarea", { className: "sl-paste", rows: 4, dir: "ltr", value: paste, onChange: (event) => setPaste(event.currentTarget.value), placeholder: "\u0627\u0644\u0635\u0642 \u0646\u0635 \u0627\u0644\u0646\u0633\u062E\u0629 \u0647\u0646\u0627" }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ne2, { variant: "secondary", onClick: restore, disabled: !paste.trim(), children: "\u0627\u0633\u062A\u0631\u062C\u0639" })
+        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("details", { className: "sl-read", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("summary", { children: "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0646\u0633\u062E\u0629" }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("textarea", { className: "sl-paste", rows: 4, dir: "ltr", value: paste, onChange: (event) => setPaste(event.currentTarget.value), placeholder: "\u0627\u0644\u0635\u0642 \u0646\u0635 \u0627\u0644\u0646\u0633\u062E\u0629 \u0647\u0646\u0627" }),
+          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ne2, { variant: "secondary", onClick: restore, disabled: !paste.trim(), children: "\u0627\u0633\u062A\u0631\u062C\u0639" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
         ImportBlock,
         {
           rows,
-          onProposed: (message) => setToast(message)
+          onDone: (next, message) => {
+            setEntries(next);
+            setLastSync((/* @__PURE__ */ new Date()).toISOString());
+            setToast(message);
+          }
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(
         SyncPanel,
         {
           entries: rows,
@@ -14024,339 +13648,22 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           }
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(Zo, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(Zo, { children: [
         "\u0627\u0644\u0645\u062F\u0627\u062E\u0644 \u0628\u062A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632 \u062F\u0647 \u0648\u0639\u0644\u0649 \u062D\u0633\u0627\u0628\u0643. \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u0646\u0635 \u0628\u062A\u0646\u0633\u062E\u0647 \u0648\u062A\u062D\u0641\u0638\u0647\u060C \u0648\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0645\u0639 Supabase \u0627\u062E\u062A\u064A\u0627\u0631\u064A\u0629.",
         saved?.message ? ` ${saved.message}` : ""
       ] }),
-      toast ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { className: "sl-toast", role: "status", children: toast }) : null
-    ] });
-  }
-
-  // src/backup.tsx
-  var import_react36 = __toESM(require_react());
-  var import_jsx_runtime32 = __toESM(require_jsx_runtime());
-  var BACKUP_VERSION = 1;
-  var BACKUP_APP = "\u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646";
-  async function sha256(text) {
-    const subtle = window.crypto?.subtle;
-    if (!subtle) throw new Error("\u0627\u0644\u0645\u062A\u0635\u0641\u062D \u0645\u0634 \u0628\u064A\u0633\u0645\u062D \u0628\u062D\u0633\u0627\u0628 \u0627\u0644\u0628\u0635\u0645\u0629 \u0647\u0646\u0627.");
-    const bytes = new TextEncoder().encode(text);
-    const digest = await subtle.digest("SHA-256", bytes);
-    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  }
-  function countOf(data2) {
-    return {
-      "\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632": data2.memoryDevice.length,
-      "\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631": data2.memoryServer.length,
-      "\u0644\u0648\u062D\u0627\u062A \u0627\u0644\u0633\u0628\u0648\u0631\u0629": data2.board.length,
-      "\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u062F\u064A\u0648\u0646": data2.debts.accounts.length,
-      "\u062F\u0641\u0639\u0627\u062A \u0627\u0644\u062F\u064A\u0648\u0646": data2.debts.payments.length,
-      "\u062D\u0631\u0643\u0627\u062A \u0627\u0644\u0633\u062C\u0644": data2.debts.log.length
-    };
-  }
-  function downloadText(name, text) {
-    const blob = new Blob([text], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4e3);
-  }
-  function stamp() {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(/* @__PURE__ */ new Date());
-  }
-  function asEntry(row) {
-    return {
-      id: String(row.id ?? ""),
-      kind: row.kind === "decision" || row.kind === "idea" ? row.kind : "note",
-      title: String(row.title ?? ""),
-      body: String(row.body ?? ""),
-      tags: Array.isArray(row.tags) ? row.tags.filter((tag) => typeof tag === "string") : [],
-      status: row.status === "done" || row.status === "parked" ? row.status : "open",
-      pinned: Boolean(row.pinned),
-      createdAt: String(row.created_at ?? ""),
-      updatedAt: String(row.updated_at ?? ""),
-      deleted: Boolean(row.deleted)
-    };
-  }
-  function BackupRoom() {
-    const { request, session } = useAuth();
-    const { accounts, payments, log } = useDebts();
-    const [backup, setBackup] = (0, import_react36.useState)(null);
-    const [backupText2, setBackupText] = (0, import_react36.useState)("");
-    const [busy, setBusy] = (0, import_react36.useState)("");
-    const [problem, setProblem] = (0, import_react36.useState)("");
-    const [checks, setChecks] = (0, import_react36.useState)(null);
-    const [testedName, setTestedName] = (0, import_react36.useState)("");
-    const [preSnapshot, setPreSnapshot] = (0, import_react36.useState)(null);
-    const [confirmRestore, setConfirmRestore] = (0, import_react36.useState)(false);
-    const [restored, setRestored] = (0, import_react36.useState)("");
-    const [toast, setToast] = (0, import_react36.useState)("");
-    const inputRef = import_react36.default.useRef(null);
-    (0, import_react36.useEffect)(() => {
-      if (!toast) return;
-      const timer = setTimeout(() => setToast(""), 3600);
-      return () => clearTimeout(timer);
-    }, [toast]);
-    const gather = (0, import_react36.useCallback)(async () => {
-      let memoryServer = [];
-      const board = [];
-      if (session) {
-        try {
-          const res = await request("/rest/v1/memory_entries?select=id,kind,title,body,tags,status,pinned,created_at,updated_at,deleted&order=updated_at.desc&limit=2000");
-          if (res.ok) {
-            const rows = await res.json();
-            for (const row of rows) {
-              if (isBoardRow(row)) board.push({ id: String(row.id), title: String(row.title ?? ""), updatedAt: String(row.updated_at ?? "") });
-              else memoryServer.push(asEntry(row));
-            }
-          }
-        } catch {
-        }
-      }
-      const data2 = {
-        memoryDevice: readLocalMemory(),
-        memoryServer,
-        board,
-        debts: { accounts, payments, log }
-      };
-      const body = JSON.stringify(data2);
-      const hash = await sha256(body);
-      return {
-        app: BACKUP_APP,
-        version: BACKUP_VERSION,
-        exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
-        sha256: hash,
-        counts: countOf(data2),
-        data: data2
-      };
-    }, [accounts, log, payments, request, session]);
-    async function make() {
-      setBusy("make");
-      setProblem("");
-      try {
-        const file = await gather();
-        const text = JSON.stringify(file, null, 2);
-        setBackup(file);
-        setBackupText(text);
-        setToast("\u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u062A\u0648\u0644\u062F\u062A \u0628\u0628\u0635\u0645\u062A\u0647\u0627 \u0648\u0623\u0639\u062F\u0627\u062F\u0647\u0627.");
-      } catch (error) {
-        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0646\u0633\u062E\u0629 \u0645\u0627 \u0627\u062A\u0648\u0644\u062F\u062A\u0634.");
-      } finally {
-        setBusy("");
-      }
-    }
-    async function check(text, name) {
-      setProblem("");
-      setChecks(null);
-      setRestored("");
-      setConfirmRestore(false);
-      setPreSnapshot(null);
-      setBusy("check");
-      try {
-        let parsed;
-        try {
-          parsed = JSON.parse(text);
-        } catch {
-          throw new Error("\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 JSON \u0633\u0644\u064A\u0645 \u2014 \u0645\u0631\u0641\u0648\u0636 \u0642\u0628\u0644 \u0623\u064A \u0644\u0645\u0633 \u0644\u0644\u0628\u064A\u0627\u0646\u0627\u062A.");
-        }
-        if (!parsed || typeof parsed !== "object" || parsed.app !== BACKUP_APP) throw new Error("\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0646\u0633\u062E\u0629 \u0645\u0646 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646.");
-        if (typeof parsed.version !== "number" || parsed.version > BACKUP_VERSION) throw new Error("\u0625\u0635\u062F\u0627\u0631 \u0627\u0644\u0646\u0633\u062E\u0629 \u0645\u0634 \u0645\u0639\u0631\u0648\u0641 \u0644\u0644\u0635\u0641\u062D\u0629 \u062F\u064A.");
-        const data2 = parsed.data;
-        if (!data2 || !Array.isArray(data2.memoryDevice) || !Array.isArray(data2.memoryServer) || !Array.isArray(data2.board) || !data2.debts || !Array.isArray(data2.debts.accounts)) {
-          throw new Error("\u0627\u0644\u0646\u0633\u062E\u0629 \u0646\u0627\u0642\u0635\u0629 \u0623\u062C\u0632\u0627\u0621 \u2014 \u0645\u0631\u0641\u0648\u0636\u0629.");
-        }
-        const recomputed = await sha256(JSON.stringify(data2));
-        const fresh = countOf(data2);
-        const rows = [
-          { label: "\u0628\u0635\u0645\u0629 SHA-256", inFile: 0, now: 0, state: recomputed === parsed.sha256 ? "ok" : "bad", note: recomputed === parsed.sha256 ? "\u0645\u0637\u0627\u0628\u0642\u0629" : "\u0645\u0634 \u0645\u0637\u0627\u0628\u0642\u0629 \u2014 \u0627\u0644\u0645\u0644\u0641 \u0627\u062A\u063A\u064A\u0631 \u0628\u0639\u062F \u0645\u0627 \u0627\u062A\u0648\u0644\u062F" }
-        ];
-        const current = countOf({
-          memoryDevice: readLocalMemory(),
-          memoryServer: [],
-          board: [],
-          debts: { accounts, payments, log }
-        });
-        for (const [label, value] of Object.entries(fresh)) {
-          const now = current[label] ?? 0;
-          const saved = parsed.counts?.[label] ?? value;
-          rows.push({
-            label,
-            inFile: saved,
-            now,
-            state: saved === value ? "ok" : "bad",
-            note: saved === value ? label.includes("\u0627\u0644\u062C\u0647\u0627\u0632") || label.includes("\u0627\u0644\u062F\u064A\u0648\u0646") || label.includes("\u0627\u0644\u0633\u062C\u0644") ? `\u0639\u0646\u062F\u0643 \u062F\u0644\u0648\u0642\u062A\u064A ${ar2(now)}` : "\u0645\u0637\u0627\u0628\u0642" : "\u0627\u0644\u0639\u062F\u062F \u0641\u064A \u0627\u0644\u0646\u0633\u062E\u0629 \u0645\u062E\u062A\u0644\u0641 \u0639\u0646 \u0645\u062D\u062A\u0648\u0627\u0647\u0627"
-          });
-        }
-        setChecks(rows);
-        setTestedName(name);
-        if (rows.some((row) => row.state === "bad")) {
-          setProblem("\u0627\u0644\u0646\u0633\u062E\u0629 \u0641\u064A\u0647\u0627 \u0645\u0634\u0643\u0644\u0629 \u2014 \u0645\u0634 \u0647\u064A\u0646\u0641\u0639 \u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u062D\u0642\u064A\u0642\u064A \u0645\u0646\u0647\u0627.");
-        } else {
-          setToast("\u0627\u0644\u0641\u062D\u0635 \u062E\u0644\u0635: \u0627\u0644\u0628\u0635\u0645\u0629 \u0648\u0627\u0644\u0623\u0639\u062F\u0627\u062F \u0633\u0644\u064A\u0645\u0629. \u0645\u0641\u064A\u0634 \u0623\u064A \u0643\u062A\u0627\u0628\u0629 \u062D\u0635\u0644\u062A.");
-        }
-      } catch (error) {
-        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0645\u0644\u0641 \u0645\u0634 \u0645\u0642\u0631\u0648\u0621.");
-      } finally {
-        setBusy("");
-      }
-    }
-    function pick(event) {
-      const file = event.currentTarget.files?.[0];
-      event.currentTarget.value = "";
-      if (!file) return;
-      void file.text().then((text) => {
-        setBackupText(text);
-        void check(text, file.name);
-      });
-    }
-    async function realRestore() {
-      if (!backupText2) return;
-      setBusy("restore");
-      setProblem("");
-      try {
-        const parsed = JSON.parse(backupText2);
-        const snapshot = await gather();
-        setPreSnapshot(snapshot);
-        writeLocalMemory(parsed.data.memoryDevice);
-        setRestored(`\u0627\u062A\u0631\u062C\u0639\u062A ${ar2(parsed.data.memoryDevice.length)} \u0645\u062F\u062E\u0644 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632. \u0627\u0644\u0644\u0642\u0637\u0629 \u0627\u0644\u0642\u0628\u0644\u064A\u0629 \u0645\u062D\u0641\u0648\u0638\u0629 (${snapshot.sha256.slice(0, 12)}\u2026) \u0648\u0641\u064A\u0647\u0627 ${ar2(snapshot.counts["\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632"])} \u0645\u062F\u062E\u0644.`);
-        setConfirmRestore(false);
-        setToast("\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u062D\u0642\u064A\u0642\u064A \u062E\u0644\u0635 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632.");
-      } catch (error) {
-        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0645\u0627 \u062A\u0645\u0651\u0634.");
-      } finally {
-        setBusy("");
-      }
-    }
-    const checksOk = Boolean(checks) && checks.every((row) => row.state === "ok");
-    const summary = (0, import_react36.useMemo)(() => {
-      if (!backup) return "";
-      return Object.entries(backup.counts).map(([label, value]) => `${label}: ${ar2(value)}`).join(" \xB7 ");
-    }, [backup]);
-    return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(import_jsx_runtime32.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-roombar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(Link, { to: "/hall", className: "sl-back", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
-          "\u0627\u0644\u0645\u0645\u0631"
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { className: "sl-roombar-name", children: "\u0627\u0644\u0646\u0633\u062E \u0648\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639" })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
-        Fo,
-        {
-          title: "\u0627\u0644\u0646\u0633\u062E \u0648\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639",
-          fact: backup ? `\u0622\u062E\u0631 \u0646\u0633\u062E\u0629 ${arDate(backup.exportedAt)} \xB7 ${arTime(backup.exportedAt)}` : "\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u0646\u0633\u062E\u0629 \u0641\u064A \u0627\u0644\u062C\u0644\u0633\u0629 \u062F\u064A",
-          intro: "\u0646\u0633\u062E\u0629 \u0634\u0627\u0645\u0644\u0629 \u0648\u0627\u062D\u062F\u0629 \u0644\u0644\u0630\u0627\u0643\u0631\u0629 \u0648\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0648\u0627\u0644\u062F\u064A\u0648\u0646\u060C \u0628\u062A\u0627\u0631\u064A\u062E \u0648\u0628\u0635\u0645\u0629 \u062A\u062D\u0642\u0642 \u0648\u0639\u062F\u062F \u0633\u062C\u0644\u0627\u062A \u0643\u0644 \u0646\u0648\u0639. \u0628\u062A\u062C\u0631\u0628 \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0641\u064A \u0645\u0643\u0627\u0646 \u0645\u0639\u0632\u0648\u0644 \u0627\u0644\u0623\u0648\u0644\u060C \u0648\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u062D\u0642\u064A\u0642\u064A \u0645\u0634 \u0628\u064A\u0628\u062F\u0623 \u063A\u064A\u0631 \u0628\u0639\u062F \u0644\u0642\u0637\u0629 \u0642\u0628\u0644\u064A\u0629 \u0648\u0645\u0648\u0627\u0641\u0642\u0629 \u0635\u0631\u064A\u062D\u0629."
-        }
-      ),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-block", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-block-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { className: "sl-block-title", children: "\u0646\u0633\u062E\u0629 \u062C\u062F\u064A\u062F\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { className: "sl-block-sub", children: summary || "\u0628\u062A\u062C\u0645\u0639 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0648\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0648\u0627\u0644\u062F\u064A\u0648\u0646" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-form-actions", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ne2, { variant: "primary", onClick: () => void make(), disabled: busy === "make", children: busy === "make" ? "\u0628\u062A\u062A\u0648\u0644\u062F\u2026" : "\u0648\u0644\u0651\u062F \u0646\u0633\u062E\u0629" }),
-          backup ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ne2, { variant: "secondary", onClick: () => downloadText(`aql-backup-${stamp()}.json`, backupText2), children: "\u0646\u0632\u0651\u0644 \u0627\u0644\u0646\u0633\u062E\u0629" }) : null
-        ] }),
-        backup ? /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("ul", { className: "sl-bk-facts", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E" }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("bdi", { children: [
-              arDate(backup.exportedAt),
-              " \xB7 ",
-              arTime(backup.exportedAt)
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: "\u0628\u0635\u0645\u0629 SHA-256" }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("bdi", { dir: "ltr", className: "sl-bk-hash", children: backup.sha256 })
-          ] }),
-          Object.entries(backup.counts).map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: label }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("bdi", { children: ar2(value) })
-          ] }, label))
-        ] }) : null
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-block", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-block-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { className: "sl-block-title", children: "\u062A\u062C\u0631\u0628\u0629 \u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0641\u064A \u0645\u0643\u0627\u0646 \u0645\u0639\u0632\u0648\u0644" }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { className: "sl-block-sub", children: "\u0628\u0646\u062A\u064A\u062C\u0629 \u0627\u0644\u0641\u062D\u0635 \u0642\u0628\u0644 \u0623\u064A \u0627\u0633\u062A\u0628\u062F\u0627\u0644" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-sync-hint", children: "\u0627\u0631\u0641\u0639 \u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629 \u0623\u0648 \u0627\u0644\u0635\u0642 \u0646\u0635\u0647\u0627. \u0627\u0644\u0635\u0641\u062D\u0629 \u0628\u062A\u0642\u0631\u0627\u0647 \u0641\u064A \u0645\u0643\u0627\u0646 \u0645\u0639\u0632\u0648\u0644\u060C \u0628\u062A\u0639\u064A\u062F \u062D\u0633\u0627\u0628 \u0627\u0644\u0628\u0635\u0645\u0629\u060C \u0648\u0628\u062A\u0642\u0627\u0631\u0646 \u0639\u062F\u062F \u0643\u0644 \u0646\u0648\u0639. \u0645\u0641\u064A\u0634 \u0623\u064A \u0643\u062A\u0627\u0628\u0629 \u0641\u064A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0646 \u0627\u0644\u062A\u062C\u0631\u0628\u0629 \u062F\u064A." }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-form-actions", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ne2, { variant: "secondary", onClick: () => inputRef.current?.click(), disabled: busy === "check", children: busy === "check" ? "\u0628\u064A\u0641\u062D\u0635\u2026" : "\u0627\u062E\u062A\u0627\u0631 \u0645\u0644\u0641 \u0646\u0633\u062E\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { ref: inputRef, type: "file", accept: "application/json,.json", className: "sl-file", onChange: pick, "aria-label": "\u0627\u062E\u062A\u0627\u0631 \u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629" })
-        ] }),
-        checks ? /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-bk-check", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-import-name", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("bdi", { children: testedName }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("table", { className: "sl-ap-diff", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("tr", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("th", { scope: "col", children: "\u0627\u0644\u0641\u062D\u0635" }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("th", { scope: "col", children: "\u0641\u064A \u0627\u0644\u0646\u0633\u062E\u0629" }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("th", { scope: "col", children: "\u0639\u0646\u062F\u0643 \u062F\u0644\u0648\u0642\u062A\u064A" }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("th", { scope: "col", children: "\u0627\u0644\u0646\u062A\u064A\u062C\u0629" })
-            ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("tbody", { children: checks.map((row) => /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("tr", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("th", { scope: "row", children: row.label }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("td", { children: row.label === "\u0628\u0635\u0645\u0629 SHA-256" ? "\u2014" : ar2(row.inFile) }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("td", { children: row.label === "\u0628\u0635\u0645\u0629 SHA-256" ? "\u2014" : ar2(row.now) }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("td", { className: row.state === "ok" ? "sl-bk-ok" : "sl-bk-bad", children: row.note })
-            ] }, row.label)) })
-          ] }),
-          checksOk ? /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-bk-restore", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { className: "sl-check", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { type: "checkbox", checked: confirmRestore, onChange: (event) => setConfirmRestore(event.currentTarget.checked) }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: "\u0639\u0627\u064A\u0632 \u0623\u0631\u062C\u0651\u0639 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632 \u0645\u0646 \u0627\u0644\u0646\u0633\u062E\u0629 \u062F\u064A. \u0639\u0627\u0631\u0641 \u0625\u0646 \u062F\u064A \u0647\u062A\u0633\u062A\u0628\u062F\u0644 \u0627\u0644\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629." })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-form-actions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ne2, { variant: "primary", onClick: () => void realRestore(), disabled: !confirmRestore || busy === "restore", children: busy === "restore" ? "\u0628\u064A\u0631\u062C\u0651\u0639\u2026" : "\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u062D\u0642\u064A\u0642\u064A" }),
-              /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ne2, { variant: "ghost", onClick: () => {
-                setChecks(null);
-                setConfirmRestore(false);
-                setBackupText("");
-              }, disabled: Boolean(busy), children: "\u0625\u0644\u063A\u0627\u0621" })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-sync-hint", children: "\u0627\u0644\u0644\u0642\u0637\u0629 \u0627\u0644\u0642\u0628\u0644\u064A\u0629 \u0628\u062A\u062A\u0627\u062E\u062F \u0623\u0648\u0644 \u0645\u0627 \u062A\u0636\u063A\u0637 \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639\u060C \u0648\u0628\u062A\u0638\u0647\u0631 \u0628\u0635\u0645\u062A\u0647\u0627 \u0648\u0623\u0639\u062F\u0627\u062F\u0647\u0627 \u062A\u062D\u062A. \u0627\u0644\u062F\u064A\u0648\u0646 \u0648\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0628\u064A\u062A\u0642\u0631\u0623\u0648\u0627 \u0641\u064A \u0627\u0644\u0646\u0633\u062E\u0629\u060C \u0648\u0645\u0634 \u0628\u064A\u062A\u0631\u062C\u0639\u0648\u0627 \u0645\u0646 \u0647\u0646\u0627: \u0645\u0635\u062F\u0631\u0647\u0645 \u0627\u0644\u0642\u0627\u0639\u062F\u0629." })
-          ] }) : /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: "\u0627\u0644\u0645\u0644\u0641 \u0645\u0631\u0641\u0648\u0636 \u0644\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u062D\u0642\u064A\u0642\u064A. \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0632\u064A \u0645\u0627 \u0647\u064A." })
-        ] }) : null,
-        restored ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-sync-msg is-ok", role: "status", children: restored }) : null,
-        preSnapshot ? /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("ul", { className: "sl-bk-facts", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: "\u0627\u0644\u0644\u0642\u0637\u0629 \u0627\u0644\u0642\u0628\u0644\u064A\u0629" }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("bdi", { children: [
-              arDate(preSnapshot.exportedAt),
-              " \xB7 ",
-              arTime(preSnapshot.exportedAt)
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: "\u0628\u0635\u0645\u062A\u0647\u0627" }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("bdi", { dir: "ltr", className: "sl-bk-hash", children: preSnapshot.sha256 })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: "\u0623\u0639\u062F\u0627\u062F\u0647\u0627" }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("bdi", { children: Object.entries(preSnapshot.counts).map(([label, value]) => `${label} ${ar2(value)}`).join(" \xB7 ") })
-          ] })
-        ] }) : null,
-        problem ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Zo, { children: "\u0627\u0644\u0646\u0633\u062E\u0629 \u0628\u062A\u062A\u0648\u0644\u062F \u0645\u0646 \u0627\u0644\u0644\u064A \u0645\u062A\u0627\u062D \u0644\u0644\u0635\u0641\u062D\u0629 \u0628\u062C\u0644\u0633\u062A\u0643: \u0630\u0627\u0643\u0631\u0629 \u0627\u0644\u062C\u0647\u0627\u0632\u060C \u0648\u0630\u0627\u0643\u0631\u0629 \u0627\u0644\u0633\u064A\u0631\u0641\u0631\u060C \u0648\u0644\u0648\u062D\u0627\u062A \u0627\u0644\u0633\u0628\u0648\u0631\u0629\u060C \u0648\u0627\u0644\u062F\u064A\u0648\u0646. \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u062D\u0642\u064A\u0642\u064A \u0628\u064A\u0645\u0633 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632 \u0628\u0633 \u0648\u0628\u0639\u062F \u0644\u0642\u0637\u0629 \u0642\u0628\u0644\u064A\u0629." }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Jo, { children: "\u0645\u0641\u064A\u0634 \u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0628\u064A\u0628\u062F\u0623 \u0642\u0628\u0644 \u0644\u0642\u0637\u0629 \u0642\u0628\u0644\u064A\u0629 \u0648\u0645\u0648\u0627\u0641\u0642\u0629 \u0635\u0631\u064A\u062D\u0629\u060C \u0648\u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u062A\u0627\u0644\u0641 \u0628\u064A\u062A\u0631\u0641\u0636 \u0642\u0628\u0644 \u0623\u064A \u0644\u0645\u0633 \u0644\u0644\u0628\u064A\u0627\u0646\u0627\u062A." }),
-      toast ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-toast", role: "status", children: toast }) : null
+      toast ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "sl-toast", role: "status", children: toast }) : null
     ] });
   }
 
   // src/SharedMemory.tsx
-  var import_react37 = __toESM(require_react());
-  var import_jsx_runtime33 = __toESM(require_jsx_runtime());
+  var import_react35 = __toESM(require_react());
+  var import_jsx_runtime31 = __toESM(require_jsx_runtime());
   function SharedMemory() {
     const { request } = useAuth();
-    const [entries, setEntries] = (0, import_react37.useState)(null);
-    const [error, setError] = (0, import_react37.useState)("");
-    (0, import_react37.useEffect)(() => {
+    const [entries, setEntries] = (0, import_react35.useState)(null);
+    const [error, setError] = (0, import_react35.useState)("");
+    (0, import_react35.useEffect)(() => {
       let alive = true;
       pullRemote(request).then((rows) => {
         if (alive) setEntries(rows.filter((entry) => !entry.deleted));
@@ -14367,15 +13674,15 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         alive = false;
       };
     }, [request]);
-    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-roombar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(Link, { to: "/memory", className: "sl-back", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
+    return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-roombar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(Link, { to: "/memory", className: "sl-back", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
           "\u0627\u0644\u0630\u0627\u0643\u0631\u0629"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-roombar-name", children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633" })
+        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "sl-roombar-name", children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(
         Fo,
         {
           title: "\u0630\u0627\u0643\u0631\u0629 \u0633\u0644\u0637\u0627\u0646 \u2014 \u0642\u0631\u0627\u0621\u0629",
@@ -14383,27 +13690,27 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           intro: "\u0627\u0644\u0635\u0641\u062D\u0629 \u062F\u064A \u0628\u062A\u0642\u0631\u0627 \u0645\u0646 \u0645\u0634\u0631\u0648\u0639 Supabase \u0628\u062A\u0627\u0639 \u0633\u0644\u0637\u0627\u0646 \u0628\u062C\u0644\u0633\u0629 \u062D\u0633\u0627\u0628\u0643. \u0645\u0641\u064A\u0634 \u062A\u0639\u062F\u064A\u0644 \u0648\u0644\u0627 \u0645\u0633\u062D \u0645\u0646 \u0647\u0646\u0627."
         }
       ),
-      error ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-sync-msg is-err", role: "alert", children: error }) : null,
-      !entries && !error ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-sync-hint", children: "\u0628\u064A\u0642\u0631\u0627\u2026" }) : null,
-      entries && entries.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-mem-list", children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { className: `sl-mem${entry.pinned ? " is-pinned" : ""}`, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-mem-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: `sl-mem-kind is-${entry.kind}`, children: kindLabel[entry.kind] }),
-          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h3", { className: "sl-mem-title", children: entry.title })
+      error ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-sync-msg is-err", role: "alert", children: error }) : null,
+      !entries && !error ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-sync-hint", children: "\u0628\u064A\u0642\u0631\u0627\u2026" }) : null,
+      entries && entries.length ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("ul", { className: "sl-mem-list", children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("li", { className: `sl-mem${entry.pinned ? " is-pinned" : ""}`, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-mem-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: `sl-mem-kind is-${entry.kind}`, children: kindLabel[entry.kind] }),
+          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("h3", { className: "sl-mem-title", children: entry.title })
         ] }),
-        entry.body ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-mem-body", children: entry.body }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-mem-foot", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: `sl-tag ${entry.status === "done" ? "is-done" : entry.status === "open" ? "is-live" : "is-quiet"}`, children: statusLabel[entry.status] }),
-          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-mem-when", children: arDate(entry.updatedAt) })
+        entry.body ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-mem-body", children: entry.body }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "sl-mem-foot", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: `sl-tag ${entry.status === "done" ? "is-done" : entry.status === "open" ? "is-live" : "is-quiet"}`, children: statusLabel[entry.status] }),
+          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "sl-mem-when", children: arDate(entry.updatedAt) })
         ] })
       ] }, entry.id)) }) : null,
-      entries && !entries.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-sync-hint", children: "\u0645\u0641\u064A\u0634 \u0645\u062F\u0627\u062E\u0644 \u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631 \u0644\u062D\u062F \u062F\u0644\u0648\u0642\u062A\u064A." }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Zo, { children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633. \u0627\u0644\u062A\u0639\u062F\u064A\u0644 \u0645\u0646 \u0623\u0648\u0636\u0629 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0628\u062D\u0633\u0627\u0628\u0643." })
+      entries && !entries.length ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "sl-sync-hint", children: "\u0645\u0641\u064A\u0634 \u0645\u062F\u0627\u062E\u0644 \u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631 \u0644\u062D\u062F \u062F\u0644\u0648\u0642\u062A\u064A." }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Zo, { children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633. \u0627\u0644\u062A\u0639\u062F\u064A\u0644 \u0645\u0646 \u0623\u0648\u0636\u0629 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0628\u062D\u0633\u0627\u0628\u0643." })
     ] });
   }
 
   // src/board.tsx
-  var import_react38 = __toESM(require_react());
-  var import_jsx_runtime34 = __toESM(require_jsx_runtime());
+  var import_react36 = __toESM(require_react());
+  var import_jsx_runtime32 = __toESM(require_jsx_runtime());
   var BOARD_TAG2 = "\u0627\u0644\u0633\u0628\u0648\u0631\u0629";
   var BOARD_PREFIX2 = "board-";
   var MAX_IMAGES = 3;
@@ -14666,28 +13973,28 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   }
   function BoardRoom() {
     const { session, request } = useAuth();
-    const canvasRef = (0, import_react38.useRef)(null);
-    const wrapRef = (0, import_react38.useRef)(null);
-    const imagesRef = (0, import_react38.useRef)(/* @__PURE__ */ new Map());
-    const drawingRef = (0, import_react38.useRef)({ node: null, start: [0, 0], moved: false });
-    const saveTimer = (0, import_react38.useRef)(null);
-    const boardsRef = (0, import_react38.useRef)([]);
-    const [boards, setBoards] = (0, import_react38.useState)([]);
-    const [activeId, setActiveId] = (0, import_react38.useState)("");
-    const [draft, setDraft] = (0, import_react38.useState)({ tool: "pen", color: COLORS[0], width: 4, size: 26 });
-    const [status, setStatus] = (0, import_react38.useState)("");
-    const [error, setError] = (0, import_react38.useState)("");
-    const [ready, setReady] = (0, import_react38.useState)(false);
-    const [editing, setEditing] = (0, import_react38.useState)(null);
-    const [selected, setSelected] = (0, import_react38.useState)("");
-    const [undoStack, setUndoStack] = (0, import_react38.useState)([]);
-    const [redoStack, setRedoStack] = (0, import_react38.useState)([]);
-    const [size, setSize] = (0, import_react38.useState)({ w: 900, h: 560 });
-    const active = (0, import_react38.useMemo)(() => boards.find((board) => board.id === activeId) || null, [boards, activeId]);
-    (0, import_react38.useEffect)(() => {
+    const canvasRef = (0, import_react36.useRef)(null);
+    const wrapRef = (0, import_react36.useRef)(null);
+    const imagesRef = (0, import_react36.useRef)(/* @__PURE__ */ new Map());
+    const drawingRef = (0, import_react36.useRef)({ node: null, start: [0, 0], moved: false });
+    const saveTimer = (0, import_react36.useRef)(null);
+    const boardsRef = (0, import_react36.useRef)([]);
+    const [boards, setBoards] = (0, import_react36.useState)([]);
+    const [activeId, setActiveId] = (0, import_react36.useState)("");
+    const [draft, setDraft] = (0, import_react36.useState)({ tool: "pen", color: COLORS[0], width: 4, size: 26 });
+    const [status, setStatus] = (0, import_react36.useState)("");
+    const [error, setError] = (0, import_react36.useState)("");
+    const [ready, setReady] = (0, import_react36.useState)(false);
+    const [editing, setEditing] = (0, import_react36.useState)(null);
+    const [selected, setSelected] = (0, import_react36.useState)("");
+    const [undoStack, setUndoStack] = (0, import_react36.useState)([]);
+    const [redoStack, setRedoStack] = (0, import_react36.useState)([]);
+    const [size, setSize] = (0, import_react36.useState)({ w: 900, h: 560 });
+    const active = (0, import_react36.useMemo)(() => boards.find((board) => board.id === activeId) || null, [boards, activeId]);
+    (0, import_react36.useEffect)(() => {
       boardsRef.current = boards;
     }, [boards]);
-    const patchActive = (0, import_react38.useCallback)((nodes, history = true) => {
+    const patchActive = (0, import_react36.useCallback)((nodes, history = true) => {
       setBoards((current) => current.map((board) => {
         if (board.id !== activeId) return board;
         if (history) {
@@ -14697,7 +14004,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         return { ...board, nodes, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
       }));
     }, [activeId]);
-    (0, import_react38.useEffect)(() => {
+    (0, import_react36.useEffect)(() => {
       if (!session) return;
       let alive = true;
       void (async () => {
@@ -14723,7 +14030,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         alive = false;
       };
     }, [session, request]);
-    (0, import_react38.useEffect)(() => {
+    (0, import_react36.useEffect)(() => {
       const measure = () => {
         const box = wrapRef.current;
         if (!box) return;
@@ -14735,7 +14042,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       window.addEventListener("resize", measure);
       return () => window.removeEventListener("resize", measure);
     }, [ready]);
-    (0, import_react38.useEffect)(() => {
+    (0, import_react36.useEffect)(() => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ratio = window.devicePixelRatio || 1;
@@ -14777,7 +14084,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         }
       }
     }, [active, active?.nodes, size, selected]);
-    (0, import_react38.useEffect)(() => {
+    (0, import_react36.useEffect)(() => {
       if (!active) return;
       for (const node of active.nodes) {
         if (node.type !== "image") continue;
@@ -14794,7 +14101,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         void load().catch(() => void 0);
       }
     }, [active, request]);
-    const scheduleSave = (0, import_react38.useCallback)((board) => {
+    const scheduleSave = (0, import_react36.useCallback)((board) => {
       setStatus("\u0628\u064A\u062A\u062D\u0641\u0638...");
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
@@ -14805,7 +14112,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         });
       }, 1100);
     }, [request]);
-    (0, import_react38.useEffect)(() => {
+    (0, import_react36.useEffect)(() => {
       if (!ready || !active) return;
       scheduleSave(active);
       return () => {
@@ -14980,49 +14287,49 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       if (!name || !name.trim()) return;
       setBoards((current) => current.map((item) => item.id === board.id ? { ...item, name: name.trim(), updatedAt: (/* @__PURE__ */ new Date()).toISOString() } : item));
     };
-    if (!session) return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("p", { className: "sl-empty", children: "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0627\u0644\u0623\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u0641\u062A\u062D \u0627\u0644\u0633\u0628\u0648\u0631\u0629." });
-    return /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("section", { className: "sl-board", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("header", { className: "sl-board-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("h2", { children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("p", { className: "sl-board-sub", children: "\u0627\u0631\u0633\u0645 \u0628\u0625\u064A\u062F\u0643 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0623\u0648 \u0628\u0627\u0644\u0645\u0627\u0648\u0633\u060C \u0648\u0627\u0644\u0644\u0648\u062D\u0627\u062A \u0628\u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0648\u062A\u0641\u062A\u062D \u0645\u0646 \u0623\u064A \u062C\u0647\u0627\u0632." })
+    if (!session) return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-empty", children: "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0627\u0644\u0623\u0648\u0644 \u0639\u0634\u0627\u0646 \u062A\u0641\u062A\u062D \u0627\u0644\u0633\u0628\u0648\u0631\u0629." });
+    return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("section", { className: "sl-board", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("header", { className: "sl-board-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629" }),
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-board-sub", children: "\u0627\u0631\u0633\u0645 \u0628\u0625\u064A\u062F\u0643 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0623\u0648 \u0628\u0627\u0644\u0645\u0627\u0648\u0633\u060C \u0648\u0627\u0644\u0644\u0648\u062D\u0627\u062A \u0628\u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0648\u062A\u0641\u062A\u062D \u0645\u0646 \u0623\u064A \u062C\u0647\u0627\u0632." })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("div", { className: "sl-board-status", children: status || (error ? "" : "\u062C\u0627\u0647\u0632\u0629") })
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-board-status", children: status || (error ? "" : "\u062C\u0627\u0647\u0632\u0629") })
       ] }),
-      error ? /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("p", { className: "sl-board-error", children: error }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { className: "sl-board-bar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "pen" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "pen" })), children: "\u0642\u0644\u0645" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "eraser" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "eraser" })), children: "\u0623\u0633\u062A\u064A\u0643\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "rect" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "rect" })), children: "\u0645\u0633\u062A\u0637\u064A\u0644" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "ellipse" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "ellipse" })), children: "\u062F\u0627\u064A\u0631\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "arrow" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "arrow" })), children: "\u0633\u0647\u0645" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "line" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "line" })), children: "\u062E\u0637" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "text" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "text" })), children: "\u0646\u0635" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.tool === "move" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "move" })), children: "\u062A\u062D\u0631\u064A\u0643" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("label", { className: "sl-board-file", children: [
+      error ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-board-error", children: error }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-board-bar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "pen" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "pen" })), children: "\u0642\u0644\u0645" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "eraser" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "eraser" })), children: "\u0623\u0633\u062A\u064A\u0643\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "rect" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "rect" })), children: "\u0645\u0633\u062A\u0637\u064A\u0644" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "ellipse" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "ellipse" })), children: "\u062F\u0627\u064A\u0631\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "arrow" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "arrow" })), children: "\u0633\u0647\u0645" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "line" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "line" })), children: "\u062E\u0637" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "text" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "text" })), children: "\u0646\u0635" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.tool === "move" ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, tool: "move" })), children: "\u062A\u062D\u0631\u064A\u0643" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { className: "sl-board-file", children: [
           "\u0635\u0648\u0631\u0629",
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("input", { type: "file", accept: "image/*", onChange: (event) => {
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { type: "file", accept: "image/*", onChange: (event) => {
             void onPickImage(event.target.files?.[0] ?? null);
             event.currentTarget.value = "";
           } })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", onClick: undo, disabled: !undoStack.length, children: "\u062A\u0631\u0627\u062C\u0639" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", onClick: redo, disabled: !redoStack.length, children: "\u0625\u0639\u0627\u062F\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", onClick: () => {
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", onClick: undo, disabled: !undoStack.length, children: "\u062A\u0631\u0627\u062C\u0639" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", onClick: redo, disabled: !redoStack.length, children: "\u0625\u0639\u0627\u062F\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", onClick: () => {
           if (active) patchActive([]);
         }, children: "\u0645\u0633\u062D \u0627\u0644\u0644\u0648\u062D\u0629" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { className: "sl-board-bar is-colors", children: [
-        COLORS.map((color) => /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: `sl-swatch ${draft.color === color ? "is-on" : ""}`, style: { background: color }, "aria-label": `\u0644\u0648\u0646 ${color}`, onClick: () => setDraft((c) => ({ ...c, color })) }, color)),
-        WIDTHS.map((width) => /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("button", { type: "button", className: draft.width === width ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, width })), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-board-bar is-colors", children: [
+        COLORS.map((color) => /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: `sl-swatch ${draft.color === color ? "is-on" : ""}`, style: { background: color }, "aria-label": `\u0644\u0648\u0646 ${color}`, onClick: () => setDraft((c) => ({ ...c, color })) }, color)),
+        WIDTHS.map((width) => /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("button", { type: "button", className: draft.width === width ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, width })), children: [
           "\u0633\u064F\u0645\u0643 ",
           width
         ] }, width)),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.size === 26 ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, size: 26 })), children: "\u0646\u0635 \u0662\u0666" }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", className: draft.size === 44 ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, size: 44 })), children: "\u0646\u0635 \u0664\u0664" })
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.size === 26 ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, size: 26 })), children: "\u0646\u0635 \u0662\u0666" }),
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: draft.size === 44 ? "is-on" : "", onClick: () => setDraft((c) => ({ ...c, size: 44 })), children: "\u0646\u0635 \u0664\u0664" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { className: "sl-board-canvas", ref: wrapRef, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-board-canvas", ref: wrapRef, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
           "canvas",
           {
             ref: canvasRef,
@@ -15033,7 +14340,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
             onPointerCancel: onPointerUp
           }
         ),
-        editing ? /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("div", { className: "sl-board-editor", style: { left: Math.max(8, editing.x / LOGICAL_W * size.w - 160), top: Math.max(8, editing.y / LOGICAL_H * size.h - 10) }, children: /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(
+        editing ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-board-editor", style: { left: Math.max(8, editing.x / LOGICAL_W * size.w - 160), top: Math.max(8, editing.y / LOGICAL_H * size.h - 10) }, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
           "input",
           {
             autoFocus: true,
@@ -15048,42 +14355,42 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           }
         ) }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { className: "sl-board-list", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { className: "sl-board-list-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("strong", { children: "\u0627\u0644\u0644\u0648\u062D\u0627\u062A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", onClick: addBoard, children: "+ \u0644\u0648\u062D\u0629 \u062C\u062F\u064A\u062F\u0629" })
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-board-list", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-board-list-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("strong", { children: "\u0627\u0644\u0644\u0648\u062D\u0627\u062A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", onClick: addBoard, children: "+ \u0644\u0648\u062D\u0629 \u062C\u062F\u064A\u062F\u0629" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("ul", { children: boards.map((board) => /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("li", { className: board.id === activeId ? "is-on" : "", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("button", { type: "button", className: "sl-board-open", onClick: () => {
+        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("ul", { children: boards.map((board) => /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { className: board.id === activeId ? "is-on" : "", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("button", { type: "button", className: "sl-board-open", onClick: () => {
             setActiveId(board.id);
             setUndoStack([]);
             setRedoStack([]);
           }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("span", { children: board.name }),
-            /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("small", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { children: board.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("small", { children: [
               arDate(board.updatedAt),
               " \xB7 ",
               ar2(board.nodes.length),
               " \u0639\u0646\u0635\u0631"
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", onClick: () => rename(board), children: "\u0627\u0633\u0645" }),
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("button", { type: "button", onClick: () => removeBoard(board), children: "\u0645\u0633\u062D" })
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", onClick: () => rename(board), children: "\u0627\u0633\u0645" }),
+          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", onClick: () => removeBoard(board), children: "\u0645\u0633\u062D" })
         ] }, board.id)) })
       ] })
     ] });
   }
 
   // src/App.tsx
-  var import_jsx_runtime35 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime33 = __toESM(require_jsx_runtime());
   function readPath() {
     const raw = window.location.hash.replace(/^#/, "");
     if (!raw) return "/";
     return raw.startsWith("/") ? raw : `/${raw}`;
   }
   function usePath() {
-    const [path, setPath] = (0, import_react39.useState)(readPath);
-    import_react39.default.useEffect(() => {
+    const [path, setPath] = (0, import_react37.useState)(readPath);
+    import_react37.default.useEffect(() => {
       const onChange = () => setPath(readPath());
       window.addEventListener("hashchange", onChange);
       return () => window.removeEventListener("hashchange", onChange);
@@ -15091,7 +14398,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     return path;
   }
   function A2({ to, className, children, label }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("a", { href: `#${to}`, className, "aria-label": label, children });
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("a", { href: `#${to}`, className, "aria-label": label, children });
   }
   var rooms = [
     { key: "debts", n: "\u0661", name: "\u0627\u0644\u062F\u064A\u0648\u0646", icon: "coins", source: "\u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \xB7 \u0642\u0627\u0639\u062F\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646", state: "live", stateLabel: "\u0634\u063A\u0651\u0627\u0644", href: "/debts" },
@@ -15104,137 +14411,137 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   ];
   function RoomIcon({ name }) {
     const paths = {
-      coins: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ellipse", { cx: "16", cy: "10", rx: "8", ry: "3.2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M8 10v5c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-5" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M8 15v5c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-5" })
+      coins: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ellipse", { cx: "16", cy: "10", rx: "8", ry: "3.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M8 10v5c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M8 15v5c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-5" })
       ] }),
-      case: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("rect", { x: "6", y: "11", width: "20", height: "13", rx: "2.5" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M12.5 11V9.5A2.5 2.5 0 0 1 15 7h2a2.5 2.5 0 0 1 2.5 2.5V11" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M6 17h20" })
+      case: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("rect", { x: "6", y: "11", width: "20", height: "13", rx: "2.5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M12.5 11V9.5A2.5 2.5 0 0 1 15 7h2a2.5 2.5 0 0 1 2.5 2.5V11" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M6 17h20" })
       ] }),
-      mosque: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M8 26V16a8 8 0 0 1 16 0v10" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M12.5 26v-5.5a3.5 3.5 0 0 1 7 0V26" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M5 26h22" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M16 4.5V7" })
+      mosque: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M8 26V16a8 8 0 0 1 16 0v10" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M12.5 26v-5.5a3.5 3.5 0 0 1 7 0V26" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M5 26h22" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M16 4.5V7" })
       ] }),
-      family: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("circle", { cx: "12", cy: "11", r: "3.2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("circle", { cx: "21.5", cy: "13", r: "2.4" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M5.5 25c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M18.5 25c0-2.6 1.6-4.6 3.6-4.6 1.9 0 3.4 1.6 3.4 4.6" })
+      family: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("circle", { cx: "12", cy: "11", r: "3.2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("circle", { cx: "21.5", cy: "13", r: "2.4" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M5.5 25c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M18.5 25c0-2.6 1.6-4.6 3.6-4.6 1.9 0 3.4 1.6 3.4 4.6" })
       ] }),
-      bulb: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M16 5.5a7 7 0 0 1 4 12.7V21h-8v-2.8A7 7 0 0 1 16 5.5z" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M13 24h6" })
+      bulb: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M16 5.5a7 7 0 0 1 4 12.7V21h-8v-2.8A7 7 0 0 1 16 5.5z" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M13 24h6" })
       ] }),
-      board: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("rect", { x: "5", y: "6", width: "22", height: "15", rx: "2" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M9 26l2.5-5M23 26l-2.5-5" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M10 11h6M10 15h10" })
+      board: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("rect", { x: "5", y: "6", width: "22", height: "15", rx: "2" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M9 26l2.5-5M23 26l-2.5-5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M10 11h6M10 15h10" })
       ] }),
-      box: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("rect", { x: "6", y: "8.5", width: "20", height: "6", rx: "1.5" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M8 14.5V24a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9.5" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M13 19h6" })
+      box: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("rect", { x: "6", y: "8.5", width: "20", height: "6", rx: "1.5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M8 14.5V24a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9.5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M13 19h6" })
       ] })
     };
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("svg", { className: "sl-ic", viewBox: "0 0 32 32", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: paths[name] });
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("svg", { className: "sl-ic", viewBox: "0 0 32 32", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: paths[name] });
   }
   function BrainMark() {
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("svg", { className: "sl-brand-ic", viewBox: "0 0 48 48", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M20 8.5a6 6 0 0 0-6 6 5.5 5.5 0 0 0-3 9.8A5.5 5.5 0 0 0 15 34a5.5 5.5 0 0 0 9 3.5V11a5 5 0 0 0-4-2.5z" }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M28 8.5a6 6 0 0 1 6 6 5.5 5.5 0 0 1 3 9.8A5.5 5.5 0 0 1 33 34a5.5 5.5 0 0 1-9 3.5V11a5 5 0 0 1 4-2.5z" }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M24 11v26" }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M17 18h4M17 26h4M27 18h4M27 26h4" })
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("svg", { className: "sl-brand-ic", viewBox: "0 0 48 48", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M20 8.5a6 6 0 0 0-6 6 5.5 5.5 0 0 0-3 9.8A5.5 5.5 0 0 0 15 34a5.5 5.5 0 0 0 9 3.5V11a5 5 0 0 0-4-2.5z" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M28 8.5a6 6 0 0 1 6 6 5.5 5.5 0 0 1 3 9.8A5.5 5.5 0 0 1 33 34a5.5 5.5 0 0 1-9 3.5V11a5 5 0 0 1 4-2.5z" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M24 11v26" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M17 18h4M17 26h4M27 18h4M27 26h4" })
     ] });
   }
   function Door({ room, mobile }) {
     const cls = mobile ? "sl-door sl-door-m" : "sl-door";
-    const body = /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-door-num", children: room.n }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-door-inner", "aria-hidden": "true" }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-door-ic", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(RoomIcon, { name: room.icon }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-door-name", children: room.name }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-door-plate", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-door-src", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-door-src-label", children: "\u0627\u0644\u0645\u0635\u062F\u0631" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-door-src-val", children: room.source })
+    const body = /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-door-num", children: room.n }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-door-inner", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-door-ic", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(RoomIcon, { name: room.icon }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-door-name", children: room.name }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-door-plate", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-door-src", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-door-src-label", children: "\u0627\u0644\u0645\u0635\u062F\u0631" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-door-src-val", children: room.source })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: `sl-door-state is-${room.state}`, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: `sl-dot is-${room.state}`, "aria-hidden": "true" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: room.stateLabel }),
-          room.href ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-door-go", "aria-hidden": "true", children: "\u2039" }) : null
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: `sl-door-state is-${room.state}`, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: `sl-dot is-${room.state}`, "aria-hidden": "true" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: room.stateLabel }),
+          room.href ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-door-go", "aria-hidden": "true", children: "\u2039" }) : null
         ] })
       ] })
     ] });
-    return room.href ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(A2, { to: room.href, className: `${cls} is-live`, label: `\u0627\u0641\u062A\u062D \u0623\u0648\u0636\u0629 ${room.name}`, children: body }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: cls, children: body });
+    return room.href ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(A2, { to: room.href, className: `${cls} is-live`, label: `\u0627\u0641\u062A\u062D \u0623\u0648\u0636\u0629 ${room.name}`, children: body }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: cls, children: body });
   }
   function Hall({ rooms: rooms2 }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-hall", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-ceil", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-ceil-line" }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-wall", children: [
-        rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Door, { room }, room.key)),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-cones", "aria-hidden": "true", children: rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-cone" }, room.key)) })
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-hall", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-ceil", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-ceil-line" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-wall", children: [
+        rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Door, { room }, room.key)),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-cones", "aria-hidden": "true", children: rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-cone" }, room.key)) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-floor", "aria-hidden": "true", children: rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-refl", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-refl-body" }) }, room.key)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-carpet", "aria-hidden": "true" }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-vig", "aria-hidden": "true" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-floor", "aria-hidden": "true", children: rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-refl", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-refl-body" }) }, room.key)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-carpet", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-vig", "aria-hidden": "true" })
     ] });
   }
   function MobileHall({ rooms: rooms2 }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-mhall", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-mceil", "aria-hidden": "true" }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-mrun", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-mcarpet", "aria-hidden": "true" }),
-        rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-mseg", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-mlamp", "aria-hidden": "true" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Door, { room, mobile: true }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-mfloor", "aria-hidden": "true", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-mplane" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-mrug" })
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-mhall", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-mceil", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-mrun", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-mcarpet", "aria-hidden": "true" }),
+        rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-mseg", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-mlamp", "aria-hidden": "true" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Door, { room, mobile: true }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-mfloor", "aria-hidden": "true", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-mplane" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-mrug" })
           ] })
         ] }, room.key))
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-mvig", "aria-hidden": "true" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-mvig", "aria-hidden": "true" })
     ] });
   }
   function Legend() {
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("ul", { className: "sl-legend", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-dot is-live", "aria-hidden": "true" }),
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("ul", { className: "sl-legend", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-dot is-live", "aria-hidden": "true" }),
         "\u0634\u063A\u0651\u0627\u0644"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-dot is-stale", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-dot is-stale", "aria-hidden": "true" }),
         "\u0645\u062D\u062A\u0627\u062C \u062A\u062D\u062F\u064A\u062B"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-dot is-empty", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-dot is-empty", "aria-hidden": "true" }),
         "\u0641\u0627\u0636\u064A"
       ] })
     ] });
   }
   function Building({ rooms: rooms2 }) {
     const { source } = useDebts();
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-brand", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(BrainMark, {}),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-brand-text", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h1", { className: "sl-brand-name", children: "\u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-brand-tag", children: "\u0630\u0627\u0643\u0631\u0629 \u0648\u0627\u062D\u062F\u0629 \u0644\u064A\u0651\u0627 \u0648\u0644\u0644\u0634\u0631\u0643\u0629" })
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-brand", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(BrainMark, {}),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-brand-text", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h1", { className: "sl-brand-name", children: "\u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-brand-tag", children: "\u0630\u0627\u0643\u0631\u0629 \u0648\u0627\u062D\u062F\u0629 \u0644\u064A\u0651\u0627 \u0648\u0644\u0644\u0634\u0631\u0643\u0629" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-brand-date", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-brand-date", children: [
           "\u0622\u062E\u0631 \u062A\u062D\u062F\u064A\u062B ",
           source.readAt ? arShortDate(source.readAt) : "\u2014"
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Hall, { rooms: rooms2 }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(MobileHall, { rooms: rooms2 }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-strip", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-strip-count", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Hall, { rooms: rooms2 }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(MobileHall, { rooms: rooms2 }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-strip", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-strip-count", children: [
           ar2(rooms2.length),
           " \u0623\u0648\u0636 \xB7 ",
           ar2(rooms2.filter((room) => room.state === "live").length),
@@ -15242,18 +14549,18 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           ar2(rooms2.filter((room) => room.state === "empty").length),
           " \u0641\u0627\u0636\u064A\u0629"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Legend, {}),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(A2, { to: "/debts", className: "sl-cta", children: "\u0627\u0641\u062A\u062D \u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646" })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Legend, {}),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(A2, { to: "/debts", className: "sl-cta", children: "\u0627\u0641\u062A\u062D \u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Go, { title: "\u0627\u0644\u0631\u0642\u0645 \u0641\u064A \u0645\u0635\u062F\u0631\u0647 \u0628\u0633", tone: "note", children: "\u0643\u0644 \u0628\u0627\u0628 \u0628\u064A\u0639\u0631\u0636 \u0645\u0635\u062F\u0631\u0647 \u0648\u062D\u0627\u0644\u062A\u0647. \u0627\u0644\u0631\u0642\u0645 \u0645\u0634 \u0645\u0643\u062A\u0648\u0628 \u0639\u0644\u0649 \u0627\u0644\u0645\u0645\u0631 \u0648\u0644\u0627 \u0639\u0644\u0649 \u0627\u0644\u0628\u0627\u0628\u060C \u0648\u0628\u064A\u0644\u0627\u0642\u064A \u0645\u0643\u0627\u0646\u0647 \u062C\u0648\u0647 \u0627\u0644\u0623\u0648\u0636\u0629 \u0627\u0644\u0644\u064A \u0645\u0635\u062F\u0631\u0647 \u0641\u064A\u0647\u0627." }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Zo, { children: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646 \u0628\u062A\u062A\u0642\u0631\u0627 \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646 \u0628\u062C\u0644\u0633\u062A\u0643. \u0623\u0648\u0636\u0629 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0648\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643. \u0627\u0644\u0623\u0648\u0636 \u0627\u0644\u062A\u0627\u0646\u064A\u0629 \u0628\u062A\u0639\u0631\u0636 \u0627\u0644\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0645\u0648\u0633\u0648\u0645\u0629 \u0628\u0627\u0633\u0645\u0647\u0627 \u0645\u0646 \u0646\u0641\u0633 \u0627\u0644\u0642\u0627\u0639\u062F\u0629\u060C \u0648\u0644\u0648 \u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644\u0627\u062A \u0628\u062A\u0641\u0636\u0644 \u0641\u0627\u0636\u064A\u0629." })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Go, { title: "\u0627\u0644\u0631\u0642\u0645 \u0641\u064A \u0645\u0635\u062F\u0631\u0647 \u0628\u0633", tone: "note", children: "\u0643\u0644 \u0628\u0627\u0628 \u0628\u064A\u0639\u0631\u0636 \u0645\u0635\u062F\u0631\u0647 \u0648\u062D\u0627\u0644\u062A\u0647. \u0627\u0644\u0631\u0642\u0645 \u0645\u0634 \u0645\u0643\u062A\u0648\u0628 \u0639\u0644\u0649 \u0627\u0644\u0645\u0645\u0631 \u0648\u0644\u0627 \u0639\u0644\u0649 \u0627\u0644\u0628\u0627\u0628\u060C \u0648\u0628\u064A\u0644\u0627\u0642\u064A \u0645\u0643\u0627\u0646\u0647 \u062C\u0648\u0647 \u0627\u0644\u0623\u0648\u0636\u0629 \u0627\u0644\u0644\u064A \u0645\u0635\u062F\u0631\u0647 \u0641\u064A\u0647\u0627." }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Zo, { children: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646 \u0628\u062A\u062A\u0642\u0631\u0627 \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646 \u0628\u062C\u0644\u0633\u062A\u0643. \u0623\u0648\u0636\u0629 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0648\u0627\u0644\u0642\u0631\u0627\u0631\u0627\u062A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643. \u0627\u0644\u0623\u0648\u0636 \u0627\u0644\u062A\u0627\u0646\u064A\u0629 \u0628\u062A\u0639\u0631\u0636 \u0627\u0644\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0645\u0648\u0633\u0648\u0645\u0629 \u0628\u0627\u0633\u0645\u0647\u0627 \u0645\u0646 \u0646\u0641\u0633 \u0627\u0644\u0642\u0627\u0639\u062F\u0629\u060C \u0648\u0644\u0648 \u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644\u0627\u062A \u0628\u062A\u0641\u0636\u0644 \u0641\u0627\u0636\u064A\u0629." })
     ] });
   }
   function PaymentForm({ account, busy, onSave, onDone }) {
-    const [amount, setAmount] = (0, import_react39.useState)("");
-    const [date, setDate] = (0, import_react39.useState)(() => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
-    const [note, setNote] = (0, import_react39.useState)("");
-    const [problem, setProblem] = (0, import_react39.useState)("");
+    const [amount, setAmount] = (0, import_react37.useState)("");
+    const [date, setDate] = (0, import_react37.useState)(() => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+    const [note, setNote] = (0, import_react37.useState)("");
+    const [problem, setProblem] = (0, import_react37.useState)("");
     const value = Number(amount.replace(/[^\d.]/g, ""));
     const remaining = account.amount;
     async function save() {
@@ -15279,28 +14586,28 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         setProblem(error instanceof Error ? error.message : "\u0627\u0644\u062F\u0641\u0639\u0629 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u062A\u0634.");
       }
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("form", { className: "sl-form", onSubmit: (event) => {
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("form", { className: "sl-form", onSubmit: (event) => {
       event.preventDefault();
       void save();
     }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { inputMode: "decimal", dir: "ltr", value: amount, onChange: (event) => setAmount(event.currentTarget.value), placeholder: String(remaining) })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { inputMode: "decimal", dir: "ltr", value: amount, onChange: (event) => setAmount(event.currentTarget.value), placeholder: String(remaining) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u0641\u0639" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { type: "date", dir: "ltr", value: date, onChange: (event) => setDate(event.currentTarget.value) })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u0641\u0639" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { type: "date", dir: "ltr", value: date, onChange: (event) => setDate(event.currentTarget.value) })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0645\u0644\u0627\u062D\u0638\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: note, onChange: (event) => setNote(event.currentTarget.value) })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0645\u0644\u0627\u062D\u0638\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: note, onChange: (event) => setNote(event.currentTarget.value) })
       ] }),
-      problem ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "submit", className: "sl-btn is-primary", disabled: busy, children: busy ? "\u0628\u064A\u062A\u062D\u0641\u0638\u2026" : "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062F\u0641\u0639\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-form-hint", children: [
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "submit", className: "sl-btn is-primary", disabled: busy, children: busy ? "\u0628\u064A\u062A\u062D\u0641\u0638\u2026" : "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062F\u0641\u0639\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-form-hint", children: [
           "\u0627\u0644\u0645\u062A\u0628\u0642\u064A \u0627\u0644\u062D\u0627\u0644\u064A ",
           money(remaining),
           " \u062C\u0646\u064A\u0647. \u0627\u0644\u062F\u0641\u0639\u0629 \u0628\u062A\u062A\u0633\u062C\u0644 \u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646\u060C \u0648\u0627\u0644\u0623\u0635\u0644 \u0645\u0627 \u0628\u064A\u062A\u063A\u064A\u0631\u0634."
@@ -15309,14 +14616,14 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     ] });
   }
   function NewAccountForm({ busy, onSave, onDone }) {
-    const [name, setName] = (0, import_react39.useState)("");
-    const [party, setParty] = (0, import_react39.useState)("");
-    const [direction, setDirection] = (0, import_react39.useState)("owe");
-    const [amount, setAmount] = (0, import_react39.useState)("");
-    const [due, setDue] = (0, import_react39.useState)("");
-    const [installment, setInstallment] = (0, import_react39.useState)("");
-    const [note, setNote] = (0, import_react39.useState)("");
-    const [problem, setProblem] = (0, import_react39.useState)("");
+    const [name, setName] = (0, import_react37.useState)("");
+    const [party, setParty] = (0, import_react37.useState)("");
+    const [direction, setDirection] = (0, import_react37.useState)("owe");
+    const [amount, setAmount] = (0, import_react37.useState)("");
+    const [due, setDue] = (0, import_react37.useState)("");
+    const [installment, setInstallment] = (0, import_react37.useState)("");
+    const [note, setNote] = (0, import_react37.useState)("");
+    const [problem, setProblem] = (0, import_react37.useState)("");
     const value = Number(amount.replace(/[^\d.]/g, ""));
     const instRaw = installment.trim();
     const inst = instRaw ? Number(instRaw.replace(/[^\d.]/g, "")) : null;
@@ -15355,64 +14662,64 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         setProblem(error instanceof Error ? error.message : "\u0627\u0644\u062D\u0633\u0627\u0628 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634.");
       }
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("form", { className: "sl-form sl-newacct", onSubmit: (event) => {
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("form", { className: "sl-form sl-newacct", onSubmit: (event) => {
       event.preventDefault();
       void save();
     }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0627\u0633\u0645" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: name, onChange: (event) => setName(event.currentTarget.value), placeholder: "\u0627\u0633\u0645 \u0627\u0644\u062D\u0633\u0627\u0628" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0627\u0633\u0645" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: name, onChange: (event) => setName(event.currentTarget.value), placeholder: "\u0627\u0633\u0645 \u0627\u0644\u062D\u0633\u0627\u0628" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0637\u0631\u0641" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: party, onChange: (event) => setParty(event.currentTarget.value), placeholder: "\u0627\u0633\u0645 \u0627\u0644\u0637\u0631\u0641 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0637\u0631\u0641" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: party, onChange: (event) => setParty(event.currentTarget.value), placeholder: "\u0627\u0633\u0645 \u0627\u0644\u0637\u0631\u0641 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0627\u062A\u062C\u0627\u0647" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("select", { value: direction, onChange: (event) => setDirection(event.currentTarget.value === "owed" ? "owed" : "owe"), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("option", { value: "owe", children: "\u0639\u0644\u064A\u0651\u0627" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("option", { value: "owed", children: "\u0644\u064A\u0651\u0627" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0627\u062A\u062C\u0627\u0647" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("select", { value: direction, onChange: (event) => setDirection(event.currentTarget.value === "owed" ? "owed" : "owe"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "owe", children: "\u0639\u0644\u064A\u0651\u0627" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "owed", children: "\u0644\u064A\u0651\u0627" })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { inputMode: "decimal", dir: "ltr", value: amount, onChange: (event) => setAmount(event.currentTarget.value), placeholder: "0" })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { inputMode: "decimal", dir: "ltr", value: amount, onChange: (event) => setAmount(event.currentTarget.value), placeholder: "0" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { type: "date", dir: "ltr", value: due, onChange: (event) => setDue(event.currentTarget.value) })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { type: "date", dir: "ltr", value: due, onChange: (event) => setDue(event.currentTarget.value) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0642\u0633\u0637 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { inputMode: "decimal", dir: "ltr", value: installment, onChange: (event) => setInstallment(event.currentTarget.value), placeholder: "0" })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0642\u0633\u0637 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { inputMode: "decimal", dir: "ltr", value: installment, onChange: (event) => setInstallment(event.currentTarget.value), placeholder: "0" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0645\u0644\u0627\u062D\u0638\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: note, onChange: (event) => setNote(event.currentTarget.value) })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0645\u0644\u0627\u062D\u0638\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: note, onChange: (event) => setNote(event.currentTarget.value) })
       ] }),
-      problem ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "submit", className: "sl-btn is-primary", disabled: busy, children: busy ? "\u0628\u064A\u062A\u062D\u0641\u0638\u2026" : "\u062D\u0641\u0638 \u0627\u0644\u062D\u0633\u0627\u0628" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-form-hint", children: "\u0627\u0644\u062D\u0633\u0627\u0628 \u0628\u064A\u062A\u0643\u062A\u0628 \u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0628\u0633\u0637\u0631 \xAB\u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F\xBB \u0641\u064A \u0627\u0644\u0633\u062C\u0644\u060C \u0648\u0627\u0644\u0643\u0648\u062F \u0628\u064A\u062A\u0648\u0644\u0651\u062F \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627." })
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "submit", className: "sl-btn is-primary", disabled: busy, children: busy ? "\u0628\u064A\u062A\u062D\u0641\u0638\u2026" : "\u062D\u0641\u0638 \u0627\u0644\u062D\u0633\u0627\u0628" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-form-hint", children: "\u0627\u0644\u062D\u0633\u0627\u0628 \u0628\u064A\u062A\u0643\u062A\u0628 \u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0628\u0633\u0637\u0631 \xAB\u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F\xBB \u0641\u064A \u0627\u0644\u0633\u062C\u0644\u060C \u0648\u0627\u0644\u0643\u0648\u062F \u0628\u064A\u062A\u0648\u0644\u0651\u062F \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627." })
       ] })
     ] });
   }
   function EditForm({ account, busy, onSave, onDone }) {
-    const [name, setName] = (0, import_react39.useState)(account.name);
-    const [party, setParty] = (0, import_react39.useState)(account.party);
-    const [direction, setDirection] = (0, import_react39.useState)(account.direction);
-    const [original, setOriginal] = (0, import_react39.useState)(account.original === null ? "" : String(account.original));
-    const [installment, setInstallment] = (0, import_react39.useState)(account.installment === null ? "" : String(account.installment));
-    const [due, setDue] = (0, import_react39.useState)(account.due ?? "");
-    const [note, setNote] = (0, import_react39.useState)(account.note);
-    const [closed, setClosed] = (0, import_react39.useState)(account.closed);
-    const [problem, setProblem] = (0, import_react39.useState)("");
+    const [name, setName] = (0, import_react37.useState)(account.name);
+    const [party, setParty] = (0, import_react37.useState)(account.party);
+    const [direction, setDirection] = (0, import_react37.useState)(account.direction);
+    const [original, setOriginal] = (0, import_react37.useState)(account.original === null ? "" : String(account.original));
+    const [installment, setInstallment] = (0, import_react37.useState)(account.installment === null ? "" : String(account.installment));
+    const [due, setDue] = (0, import_react37.useState)(account.due ?? "");
+    const [note, setNote] = (0, import_react37.useState)(account.note);
+    const [closed, setClosed] = (0, import_react37.useState)(account.closed);
+    const [problem, setProblem] = (0, import_react37.useState)("");
     const numberOrNull = (text) => {
       const cleaned = text.replace(/[^\d.]/g, "");
       if (!cleaned) return null;
@@ -15441,61 +14748,61 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         setProblem(error instanceof Error ? error.message : "\u0627\u0644\u062A\u0639\u062F\u064A\u0644 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634.");
       }
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("form", { className: "sl-form", onSubmit: (event) => {
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("form", { className: "sl-form", onSubmit: (event) => {
       event.preventDefault();
       void save();
     }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0627\u0633\u0645" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: name, onChange: (event) => setName(event.currentTarget.value) })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0627\u0633\u0645" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: name, onChange: (event) => setName(event.currentTarget.value) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0637\u0631\u0641" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: party, onChange: (event) => setParty(event.currentTarget.value) })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0637\u0631\u0641" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: party, onChange: (event) => setParty(event.currentTarget.value) })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0627\u062A\u062C\u0627\u0647" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("select", { value: direction, onChange: (event) => setDirection(event.currentTarget.value === "owed" ? "owed" : "owe"), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("option", { value: "owe", children: "\u0639\u0644\u064A\u0651\u0627" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("option", { value: "owed", children: "\u0644\u064A\u0651\u0627" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0627\u062A\u062C\u0627\u0647" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("select", { value: direction, onChange: (event) => setDirection(event.currentTarget.value === "owed" ? "owed" : "owe"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "owe", children: "\u0639\u0644\u064A\u0651\u0627" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "owed", children: "\u0644\u064A\u0651\u0627" })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { type: "date", dir: "ltr", value: due, onChange: (event) => setDue(event.currentTarget.value) })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { type: "date", dir: "ltr", value: due, onChange: (event) => setDue(event.currentTarget.value) })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0623\u0635\u0644 \u0648\u0642\u062A \u0628\u062F\u0621 \u0627\u0644\u062A\u0633\u062C\u064A\u0644" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { inputMode: "decimal", dir: "ltr", value: original, onChange: (event) => setOriginal(event.currentTarget.value) })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0623\u0635\u0644 \u0648\u0642\u062A \u0628\u062F\u0621 \u0627\u0644\u062A\u0633\u062C\u064A\u0644" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { inputMode: "decimal", dir: "ltr", value: original, onChange: (event) => setOriginal(event.currentTarget.value) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0642\u0633\u0637" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { inputMode: "decimal", dir: "ltr", value: installment, onChange: (event) => setInstallment(event.currentTarget.value) })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0642\u0633\u0637" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { inputMode: "decimal", dir: "ltr", value: installment, onChange: (event) => setInstallment(event.currentTarget.value) })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0645\u0644\u0627\u062D\u0638\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: note, onChange: (event) => setNote(event.currentTarget.value) })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0645\u0644\u0627\u062D\u0638\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { value: note, onChange: (event) => setNote(event.currentTarget.value) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "sl-check", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { type: "checkbox", checked: closed, onChange: (event) => setClosed(event.currentTarget.checked) }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u062D\u0633\u0627\u0628 \u0645\u0642\u0641\u0648\u0644" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "sl-check", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { type: "checkbox", checked: closed, onChange: (event) => setClosed(event.currentTarget.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u062D\u0633\u0627\u0628 \u0645\u0642\u0641\u0648\u0644" })
       ] }),
-      problem ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-form-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "submit", className: "sl-btn is-primary", disabled: busy, children: busy ? "\u0628\u064A\u062A\u062D\u0641\u0638\u2026" : "\u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-form-hint", children: "\u0627\u0644\u0645\u062A\u0628\u0642\u064A \u0627\u0644\u0645\u0633\u062C\u0644 \u0647\u0648 \u0627\u0644\u0645\u0631\u062C\u0639 \u0648\u0645\u0627 \u0628\u064A\u062A\u062D\u0633\u0628\u0634 \u0645\u0646 \u0627\u0644\u0623\u0635\u0644. \u0643\u0644 \u062A\u0639\u062F\u064A\u0644 \u0628\u064A\u062A\u0633\u062C\u0644 \u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u062D\u0631\u0643\u0627\u062A." })
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "submit", className: "sl-btn is-primary", disabled: busy, children: busy ? "\u0628\u064A\u062A\u062D\u0641\u0638\u2026" : "\u062D\u0641\u0638 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-form-hint", children: "\u0627\u0644\u0645\u062A\u0628\u0642\u064A \u0627\u0644\u0645\u0633\u062C\u0644 \u0647\u0648 \u0627\u0644\u0645\u0631\u062C\u0639 \u0648\u0645\u0627 \u0628\u064A\u062A\u062D\u0633\u0628\u0634 \u0645\u0646 \u0627\u0644\u0623\u0635\u0644. \u0643\u0644 \u062A\u0639\u062F\u064A\u0644 \u0628\u064A\u062A\u0633\u062C\u0644 \u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u062D\u0631\u0643\u0627\u062A." })
       ] })
     ] });
   }
   function AccountCard({ account }) {
     const { payments, source, addPayment, updateAccount, archiveAccount, restoreAccount, busy } = useDebts();
-    const [problem, setProblem] = (0, import_react39.useState)("");
+    const [problem, setProblem] = (0, import_react37.useState)("");
     async function archive() {
       const pays = account.payments;
       const warning2 = pays ? `\u0627\u0644\u062D\u0633\u0627\u0628 \u062F\u0647 \u0639\u0644\u064A\u0647 ${payWord(pays)} \u0645\u0633\u062C\u0651\u0644\u0629. \u0644\u0648 \u0623\u0631\u0634\u0641\u062A\u0647 \u0647\u064A\u062E\u062A\u0641\u064A \u0645\u0646 \u0627\u0644\u0642\u0627\u064A\u0645\u0629 \u0648\u0645\u0646 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\u0627\u062A\u060C \u0648\u062F\u0641\u0639\u0627\u062A\u0647 \u0647\u062A\u062E\u062A\u0641\u064A \u0645\u0646 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0643\u0645\u0627\u0646 (\u0644\u0643\u0646 \u0635\u0641\u0648\u0641\u0647\u0627 \u0647\u062A\u0641\u0636\u0644 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0648\u0627\u0644\u0633\u062C\u0644).` : "\u0627\u0644\u062D\u0633\u0627\u0628 \u0647\u064A\u062E\u062A\u0641\u064A \u0645\u0646 \u0627\u0644\u0642\u0627\u064A\u0645\u0629 \u0648\u0645\u0646 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A\u0627\u062A\u060C \u0648\u0635\u0641\u0651\u0647 \u0648\u0633\u062C\u0644\u0647 \u0647\u064A\u0641\u0636\u0644\u0648\u0627 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629.";
@@ -15519,55 +14826,55 @@ ${warning2}
         setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0645\u0627 \u062A\u0645\u062A\u0634.");
       }
     }
-    const [open, setOpen] = (0, import_react39.useState)(false);
-    const [mode, setMode] = (0, import_react39.useState)("none");
+    const [open, setOpen] = (0, import_react37.useState)(false);
+    const [mode, setMode] = (0, import_react37.useState)("none");
     const own = payments.filter((payment) => payment.accountId === account.id);
     const due = account.due ?? account.target;
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { className: `sl-acc${account.closed ? " is-closed" : ""}${account.archived ? " is-archived" : ""}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-acc-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-acc-id", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-acc-name", children: account.name }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-acc-party", children: account.party })
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { className: `sl-acc${account.closed ? " is-closed" : ""}${account.archived ? " is-archived" : ""}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-id", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-acc-name", children: account.name }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-acc-party", children: account.party })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: `sl-acc-amt${account.direction === "owed" ? " is-owed" : ""}`, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: `sl-acc-amt${account.direction === "owed" ? " is-owed" : ""}`, children: [
           money(account.amount),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-acc-cur", children: "\u062C\u0646\u064A\u0647" })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-acc-cur", children: "\u062C\u0646\u064A\u0647" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-acc-tags", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-tag", children: account.scope === "company" ? "\u0627\u0644\u0634\u0631\u0643\u0629" : "\u0634\u062E\u0635\u064A" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: `sl-tag ${account.closed ? "is-done" : "is-live"}`, children: account.closed ? "\u0627\u062A\u0642\u0641\u0644" : "\u0645\u0641\u062A\u0648\u062D" }),
-        account.archived ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-tag is-quiet", children: "\u0645\u0624\u0631\u0634\u0641" }) : null,
-        due ? /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-tag is-quiet", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-tags", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-tag", children: account.scope === "company" ? "\u0627\u0644\u0634\u0631\u0643\u0629" : "\u0634\u062E\u0635\u064A" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: `sl-tag ${account.closed ? "is-done" : "is-live"}`, children: account.closed ? "\u0627\u062A\u0642\u0641\u0644" : "\u0645\u0641\u062A\u0648\u062D" }),
+        account.archived ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-tag is-quiet", children: "\u0645\u0624\u0631\u0634\u0641" }) : null,
+        due ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-tag is-quiet", children: [
           account.closed ? "\u0643\u0627\u0646 \u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642" : "\u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642",
           " ",
           arShortDate(due)
         ] }) : null,
-        account.installment ? /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-tag is-quiet", children: [
+        account.installment ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-tag is-quiet", children: [
           "\u0627\u0644\u0642\u0633\u0637 ",
           money(account.installment)
         ] }) : null,
-        account.original && account.original !== account.amount ? /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-tag is-quiet", children: [
+        account.original && account.original !== account.amount ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-tag is-quiet", children: [
           "\u0627\u0644\u0623\u0635\u0644 \u0648\u0642\u062A \u0628\u062F\u0621 \u0627\u0644\u062A\u0633\u062C\u064A\u0644 ",
           money(account.original)
         ] }) : null
       ] }),
-      account.note ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-acc-note", children: account.note }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-acc-foot", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-acc-src", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("bdi", { children: source.ledger }),
+      account.note ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-acc-note", children: account.note }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-foot", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-acc-src", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("bdi", { children: source.ledger }),
           " \xB7 ",
           account.id
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-acc-paid", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-acc-paid", children: [
           payWord(account.payments),
           " \xB7 ",
           money(account.paid),
           " \u062C\u0646\u064A\u0647"
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-acc-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
           "button",
           {
             type: "button",
@@ -15577,40 +14884,40 @@ ${warning2}
             children: open ? "\u0627\u0642\u0641\u0644 \u0627\u0644\u062F\u0641\u0639\u0627\u062A" : own.length ? `\u0627\u0639\u0631\u0636 ${payWord(own.length)}` : "\u0645\u0641\u064A\u0634 \u062F\u0641\u0639\u0627\u062A"
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-acc-updated", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-acc-updated", children: [
           "\u0622\u062E\u0631 \u062D\u0631\u0643\u0629: ",
           arDate(account.updated),
           " \xB7 ",
           arTime(account.updated)
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-acc-edit", children: [
-        account.closed ? null : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => setMode(mode === "pay" ? "none" : "pay"), children: mode === "pay" ? "\u0625\u0644\u063A\u0627\u0621" : "\u0625\u0636\u0627\u0641\u0629 \u062F\u0641\u0639\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "button", className: "sl-btn", onClick: () => setMode(mode === "edit" ? "none" : "edit"), children: mode === "edit" ? "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" : "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628" }),
-        account.archived ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => void restore(), children: "\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0627\u0644\u062D\u0633\u0627\u0628" }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "button", className: "sl-btn is-quiet", onClick: () => void archive(), children: "\u0623\u0631\u0634\u0641\u0629" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-edit", children: [
+        account.closed ? null : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => setMode(mode === "pay" ? "none" : "pay"), children: mode === "pay" ? "\u0625\u0644\u063A\u0627\u0621" : "\u0625\u0636\u0627\u0641\u0629 \u062F\u0641\u0639\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn", onClick: () => setMode(mode === "edit" ? "none" : "edit"), children: mode === "edit" ? "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644" : "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u062D\u0633\u0627\u0628" }),
+        account.archived ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => void restore(), children: "\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0627\u0644\u062D\u0633\u0627\u0628" }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-quiet", onClick: () => void archive(), children: "\u0623\u0631\u0634\u0641\u0629" })
       ] }),
-      problem ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
-      mode === "pay" ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(PaymentForm, { account, busy, onSave: addPayment, onDone: () => setMode("none") }) : null,
-      mode === "edit" ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(EditForm, { account, busy, onSave: updateAccount, onDone: () => setMode("none") }) : null,
-      open ? own.length ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ul", { className: "sl-pays", children: own.map((payment) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { className: "sl-pay", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-pay-when", children: arDate(payment.date) }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-pay-amt", children: money(payment.amount) }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-pay-src", children: [
+      problem ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null,
+      mode === "pay" ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(PaymentForm, { account, busy, onSave: addPayment, onDone: () => setMode("none") }) : null,
+      mode === "edit" ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(EditForm, { account, busy, onSave: updateAccount, onDone: () => setMode("none") }) : null,
+      open ? own.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-pays", children: own.map((payment) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { className: "sl-pay", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-pay-when", children: arDate(payment.date) }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-pay-amt", children: money(payment.amount) }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-pay-src", children: [
           payment.pid,
           " \xB7 ",
           payment.moneyId ? `\u0645\u0631\u0628\u0648\u0637\u0629 \u0628\u0640 ${payment.moneyId}` : "\u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0628\u0633"
         ] })
-      ] }, payment.pid)) }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u0623\u064A \u062D\u0631\u0643\u0629 \u062F\u0641\u0639 \u0639\u0644\u0649 \u0627\u0644\u062D\u0633\u0627\u0628 \u062F\u0647 \u0641\u064A \u0627\u0644\u0633\u062C\u0644." }) : null
+      ] }, payment.pid)) }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u0623\u064A \u062D\u0631\u0643\u0629 \u062F\u0641\u0639 \u0639\u0644\u0649 \u0627\u0644\u062D\u0633\u0627\u0628 \u062F\u0647 \u0641\u064A \u0627\u0644\u0633\u062C\u0644." }) : null
     ] });
   }
   function downloadDebtsBackup(accounts, payments, log) {
-    const stamp2 = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace(/[:T]/g, "-");
     const text = JSON.stringify({ app: "\u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646", kind: "debts", version: 1, exportedAt: (/* @__PURE__ */ new Date()).toISOString(), accounts, payments, log }, null, 2);
     const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `aql-debts-${stamp2}.json`;
+    link.download = `aql-debts-${stamp}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -15619,13 +14926,13 @@ ${warning2}
   function Debts() {
     const { accounts, payments, log, source, totals, busy, createAccount } = useDebts();
     const { oweAccounts, owedAccounts, oweOpen, owedOpen, oweTotal, owedTotal, owePaid, owedPaid, openCount } = totals;
-    const [tab, setTab] = (0, import_react39.useState)("owe");
-    const [state, setState] = (0, import_react39.useState)("all");
-    const [scope, setScope] = (0, import_react39.useState)("all");
-    const [query, setQuery] = (0, import_react39.useState)("");
-    const [creating, setCreating] = (0, import_react39.useState)(false);
-    const [flash, setFlash] = (0, import_react39.useState)("");
-    const rows = (0, import_react39.useMemo)(() => {
+    const [tab, setTab] = (0, import_react37.useState)("owe");
+    const [state, setState] = (0, import_react37.useState)("all");
+    const [scope, setScope] = (0, import_react37.useState)("all");
+    const [query, setQuery] = (0, import_react37.useState)("");
+    const [creating, setCreating] = (0, import_react37.useState)(false);
+    const [flash, setFlash] = (0, import_react37.useState)("");
+    const rows = (0, import_react37.useMemo)(() => {
       const q2 = normalize(query);
       return accounts.filter((account) => account.direction === tab).filter((account) => {
         if (state === "archived") return account.archived;
@@ -15644,12 +14951,12 @@ ${warning2}
     const tabCount = tab === "owe" ? oweAccounts.length : owedAccounts.length;
     const tabOpen = tab === "owe" ? oweOpen.length : owedOpen.length;
     const recent = log.slice(0, 6);
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-roombar", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(A2, { to: "/hall", className: "sl-back", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-roombar", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(A2, { to: "/hall", className: "sl-back", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
         "\u0627\u0644\u0645\u0645\u0631"
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
         Fo,
         {
           title: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646",
@@ -15657,12 +14964,12 @@ ${warning2}
           intro: "\u0627\u0644\u0644\u064A \u0639\u0644\u064A\u0651\u0627 \u0648\u0627\u0644\u0644\u064A \u0644\u064A\u0651\u0627\u060C \u0645\u0646 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629. \u0643\u0644 \u062D\u0633\u0627\u0628 \u0645\u0639\u0627\u0647 \u062A\u0627\u0631\u064A\u062E\u0647\u060C \u0648\u0643\u0644 \u062F\u0641\u0639\u0629 \u0645\u0633\u062C\u0651\u0644\u0629 \u0628\u062A\u0627\u0631\u064A\u062E\u0647\u0627."
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-search", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("svg", { className: "sl-search-ic", viewBox: "0 0 24 24", width: "18", height: "18", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", "aria-hidden": "true", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("circle", { cx: "11", cy: "11", r: "6.5" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M16 16l4 4" })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-search", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("svg", { className: "sl-search-ic", viewBox: "0 0 24 24", width: "18", height: "18", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", "aria-hidden": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("circle", { cx: "11", cy: "11", r: "6.5" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M16 16l4 4" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
           "input",
           {
             type: "search",
@@ -15673,13 +14980,13 @@ ${warning2}
             dir: "rtl"
           }
         ),
-        query ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "button", className: "sl-search-clear", onClick: () => setQuery(""), "aria-label": "\u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B", children: "\xD7" }) : null
+        query ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-search-clear", onClick: () => setQuery(""), "aria-label": "\u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B", children: "\xD7" }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-newacct-bar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => setCreating((open) => !open), children: creating ? "\u0625\u0644\u063A\u0627\u0621" : "+ \u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F" }),
-        flash ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-form-msg is-ok", children: flash }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-newacct-bar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => setCreating((open) => !open), children: creating ? "\u0625\u0644\u063A\u0627\u0621" : "+ \u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F" }),
+        flash ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-form-msg is-ok", children: flash }) : null
       ] }),
-      creating ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+      creating ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
         NewAccountForm,
         {
           busy,
@@ -15694,8 +15001,8 @@ ${warning2}
           }
         }
       ) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-tabs", role: "tablist", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-tabs", role: "tablist", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
           "button",
           {
             type: "button",
@@ -15705,14 +15012,14 @@ ${warning2}
             onClick: () => setTab("owe"),
             children: [
               "\u0639\u0644\u064A\u0651\u0627",
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-tab-sub", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-tab-sub", children: [
                 ar2(oweOpen.length),
                 " \u0645\u0641\u062A\u0648\u062D"
               ] })
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
           "button",
           {
             type: "button",
@@ -15722,7 +15029,7 @@ ${warning2}
             onClick: () => setTab("owed"),
             children: [
               "\u0644\u064A\u0651\u0627",
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-tab-sub", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-tab-sub", children: [
                 ar2(owedOpen.length),
                 " \u0645\u0641\u062A\u0648\u062D"
               ] })
@@ -15730,8 +15037,8 @@ ${warning2}
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-totals", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-totals", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
           "button",
           {
             type: "button",
@@ -15739,9 +15046,9 @@ ${warning2}
             onClick: () => setTab("owe"),
             "aria-pressed": tab === "owe",
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-total-label", children: "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0644\u064A \u0639\u0644\u064A\u0651\u0627" }),
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-total-num", children: money(oweTotal) }),
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-total-sub", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-total-label", children: "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0644\u064A \u0639\u0644\u064A\u0651\u0627" }),
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-total-num", children: money(oweTotal) }),
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-total-sub", children: [
                 ar2(oweOpen.length),
                 " \u062D\u0633\u0627\u0628\u0627\u062A \u0645\u0641\u062A\u0648\u062D\u0629 \xB7 \u0627\u062A\u062F\u0641\u0639 \u0645\u0646\u0647\u0627 ",
                 money(owePaid)
@@ -15749,7 +15056,7 @@ ${warning2}
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
           "button",
           {
             type: "button",
@@ -15757,9 +15064,9 @@ ${warning2}
             onClick: () => setTab("owed"),
             "aria-pressed": tab === "owed",
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-total-label", children: "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0644\u064A \u0644\u064A\u0651\u0627" }),
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-total-num is-owed", children: money(owedTotal) }),
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-total-sub", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-total-label", children: "\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0644\u064A \u0644\u064A\u0651\u0627" }),
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-total-num is-owed", children: money(owedTotal) }),
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-total-sub", children: [
                 ar2(owedOpen.length),
                 " \u062D\u0633\u0627\u0628\u0627\u062A \u0645\u0641\u062A\u0648\u062D\u0629 \xB7 \u0627\u062A\u062D\u0635\u0651\u0644 \u0645\u0646\u0647\u0627 ",
                 money(owedPaid)
@@ -15768,43 +15075,43 @@ ${warning2}
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-note", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-note-ic", "aria-hidden": "true", children: "i" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-note-text", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("strong", { children: "\u0627\u0644\u0631\u0642\u0645 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0645\u0635\u062F\u0631\u0647 \u0627\u0644\u0623\u0635\u0644\u064A \u0641\u0642\u0637" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0648\u0628\u0627\u0642\u064A \u0627\u0644\u0623\u0645\u0627\u0643\u0646 \u0628\u062A\u0634\u064A\u0631 \u0644\u0644\u0645\u0635\u062F\u0631 \u0648\u062A\u0627\u0631\u064A\u062E\u0647\u060C \u0645\u0634 \u0628\u062A\u062D\u062A\u0641\u0638 \u0628\u0646\u0633\u062E\u0629 \u0645\u0646 \u0627\u0644\u0631\u0642\u0645." })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-note", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-note-ic", "aria-hidden": "true", children: "i" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-note-text", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("strong", { children: "\u0627\u0644\u0631\u0642\u0645 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0645\u0635\u062F\u0631\u0647 \u0627\u0644\u0623\u0635\u0644\u064A \u0641\u0642\u0637" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0648\u0628\u0627\u0642\u064A \u0627\u0644\u0623\u0645\u0627\u0643\u0646 \u0628\u062A\u0634\u064A\u0631 \u0644\u0644\u0645\u0635\u062F\u0631 \u0648\u062A\u0627\u0631\u064A\u062E\u0647\u060C \u0645\u0634 \u0628\u062A\u062D\u062A\u0641\u0638 \u0628\u0646\u0633\u062E\u0629 \u0645\u0646 \u0627\u0644\u0631\u0642\u0645." })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-block", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-block-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { className: "sl-block-title", children: "\u0622\u062E\u0631 \u0627\u0644\u062A\u062D\u062F\u064A\u062B\u0627\u062A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-block-sub", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-block", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-block-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h2", { className: "sl-block-title", children: "\u0622\u062E\u0631 \u0627\u0644\u062A\u062D\u062F\u064A\u062B\u0627\u062A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-block-sub", children: [
             ar2(log.length),
             " \u062D\u0631\u0643\u0629 \u0645\u0633\u062C\u0651\u0644\u0629"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("table", { className: "sl-upd", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("tr", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("th", { scope: "col", children: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("th", { scope: "col", children: "\u0627\u0644\u062D\u0631\u0643\u0629" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("th", { scope: "col", children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("th", { scope: "col", children: "\u0627\u0644\u0645\u0635\u062F\u0631" })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("table", { className: "sl-upd", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("tr", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("th", { scope: "col", children: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("th", { scope: "col", children: "\u0627\u0644\u062D\u0631\u0643\u0629" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("th", { scope: "col", children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("th", { scope: "col", children: "\u0627\u0644\u0645\u0635\u062F\u0631" })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("tbody", { children: recent.map((entry, index) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("tr", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("td", { "data-label": "\u0627\u0644\u062A\u0627\u0631\u064A\u062E", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("tbody", { children: recent.map((entry, index) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("tr", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("td", { "data-label": "\u0627\u0644\u062A\u0627\u0631\u064A\u062E", children: [
               arShortDate(entry.ts),
               " \xB7 ",
               arTime(entry.ts)
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("td", { "data-label": "\u0627\u0644\u062D\u0631\u0643\u0629", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("td", { "data-label": "\u0627\u0644\u062D\u0631\u0643\u0629", children: [
               entry.kind === "pay" ? "\u062F\u0641\u0639\u0629" : entry.kind === "add" ? "\u062D\u0633\u0627\u0628 \u062C\u062F\u064A\u062F" : entry.kind === "archive" ? "\u0623\u0631\u0634\u0641\u0629" : entry.kind === "restore" ? "\u0627\u0633\u062A\u0639\u0627\u062F\u0629" : "\u062A\u0639\u062F\u064A\u0644",
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-upd-name", children: entry.name })
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-upd-name", children: entry.name })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("td", { "data-label": "\u0627\u0644\u0645\u0628\u0644\u063A", children: entry.amount === null ? "\u2014" : money(entry.amount) }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("td", { "data-label": "\u0627\u0644\u0645\u0635\u062F\u0631", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("bdi", { children: entry.id }) })
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("td", { "data-label": "\u0627\u0644\u0645\u0628\u0644\u063A", children: entry.amount === null ? "\u2014" : money(entry.amount) }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("td", { "data-label": "\u0627\u0644\u0645\u0635\u062F\u0631", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("bdi", { children: entry.id }) })
           ] }, `${entry.ts}-${entry.id}-${index}`)) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(Zo, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(Zo, { children: [
           "\u0622\u062E\u0631 ",
           ar2(recent.length),
           " \u062D\u0631\u0643\u0629 \u0645\u0646 ",
@@ -15812,10 +15119,10 @@ ${warning2}
           " \u0641\u064A \u0627\u0644\u0633\u062C\u0644. \u0627\u0644\u0633\u062C\u0644 \u0628\u064A\u0633\u062C\u0651\u0644 \u0648\u0642\u062A \u0627\u0644\u062D\u0631\u0643\u0629 \u0648\u0646\u0648\u0639\u0647\u0627\u060C \u0648\u0645\u0634 \u0628\u064A\u0633\u062C\u0651\u0644 \u0645\u064A\u0646 \u0639\u0645\u0644\u0647\u0627."
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-block", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-block-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { className: "sl-block-title", children: tab === "owe" ? "\u062D\u0633\u0627\u0628\u0627\u062A \u0639\u0644\u064A\u0651\u0627" : "\u062D\u0633\u0627\u0628\u0627\u062A \u0644\u064A\u0651\u0627" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-block-sub", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-block", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-block-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h2", { className: "sl-block-title", children: tab === "owe" ? "\u062D\u0633\u0627\u0628\u0627\u062A \u0639\u0644\u064A\u0651\u0627" : "\u062D\u0633\u0627\u0628\u0627\u062A \u0644\u064A\u0651\u0627" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-block-sub", children: [
             ar2(rows.length),
             " \u0645\u0646 ",
             ar2(tabCount),
@@ -15824,13 +15131,13 @@ ${warning2}
             " \u0645\u0641\u062A\u0648\u062D"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-filters", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0627\u0644\u062D\u0627\u0644\u0629", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-filters", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0627\u0644\u062D\u0627\u0644\u0629", children: [
             ["all", "\u0627\u0644\u0643\u0644"],
             ["open", "\u0645\u0641\u062A\u0648\u062D"],
             ["closed", "\u0645\u0642\u0641\u0648\u0644"],
             ["archived", "\u0627\u0644\u0645\u0624\u0631\u0634\u0641"]
-          ].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+          ].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
             "button",
             {
               type: "button",
@@ -15841,11 +15148,11 @@ ${warning2}
             },
             value
           )) }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0627\u0644\u0646\u0637\u0627\u0642", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0627\u0644\u0646\u0637\u0627\u0642", children: [
             ["all", "\u0627\u0644\u0643\u0644"],
             ["personal", "\u0634\u062E\u0635\u064A"],
             ["company", "\u0627\u0644\u0634\u0631\u0643\u0629"]
-          ].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+          ].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
             "button",
             {
               type: "button",
@@ -15857,33 +15164,33 @@ ${warning2}
             value
           )) })
         ] }),
-        rows.length ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ul", { className: "sl-accounts", children: rows.map((account) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(AccountCard, { account }, account.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u062D\u0633\u0627\u0628 \u0645\u0637\u0627\u0628\u0642. \u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0631\u062C\u0651\u0639 \u0627\u0644\u0641\u0644\u0627\u062A\u0631 \u0644\u0644\u0643\u0644." })
+        rows.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-accounts", children: rows.map((account) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(AccountCard, { account }, account.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u062D\u0633\u0627\u0628 \u0645\u0637\u0627\u0628\u0642. \u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0631\u062C\u0651\u0639 \u0627\u0644\u0641\u0644\u0627\u062A\u0631 \u0644\u0644\u0643\u0644." })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-block", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-block-head", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { className: "sl-block-title", children: "\u0627\u0644\u0645\u0635\u062F\u0631" }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-acc-edit", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => downloadDebtsBackup(accounts, payments, log), children: "\u0646\u0632\u0651\u0644 \u0646\u0633\u062E\u0629 \u0627\u0644\u062F\u064A\u0648\u0646 (JSON)" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-form-hint", children: "\u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0648\u0627\u0644\u062F\u0641\u0639\u0627\u062A \u0648\u0633\u062C\u0644 \u0627\u0644\u062D\u0631\u0643\u0627\u062A\u060C \u0628\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u064A\u0648\u0645." })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-block", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-block-head", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h2", { className: "sl-block-title", children: "\u0627\u0644\u0645\u0635\u062F\u0631" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-acc-edit", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("button", { type: "button", className: "sl-btn is-primary", onClick: () => downloadDebtsBackup(accounts, payments, log), children: "\u0646\u0632\u0651\u0644 \u0646\u0633\u062E\u0629 \u0627\u0644\u062F\u064A\u0648\u0646 (JSON)" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-form-hint", children: "\u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0648\u0627\u0644\u062F\u0641\u0639\u0627\u062A \u0648\u0633\u062C\u0644 \u0627\u0644\u062D\u0631\u0643\u0627\u062A\u060C \u0628\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u064A\u0648\u0645." })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("ul", { className: "sl-src-list", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0633\u062C\u0644" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("bdi", { children: source.ledger })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("ul", { className: "sl-src-list", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0633\u062C\u0644" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("bdi", { children: source.ledger })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u062D\u0631\u0643\u0627\u062A \u0627\u0644\u062F\u0641\u0639" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("bdi", { children: source.money })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u062D\u0631\u0643\u0627\u062A \u0627\u0644\u062F\u0641\u0639" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("bdi", { children: source.money })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0641\u0648\u0644\u062F\u0631" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("bdi", { children: source.folder })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0641\u0648\u0644\u062F\u0631" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("bdi", { children: source.folder })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u062A\u0642\u0631\u0623" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("bdi", { children: source.readAt ? arDate(source.readAt) : "\u2014" })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u062A\u0642\u0631\u0623" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("bdi", { children: source.readAt ? arDate(source.readAt) : "\u2014" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u0627\u0644\u0637\u0631\u064A\u0642\u0629" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u0627\u0644\u0637\u0631\u064A\u0642\u0629" }),
             "\u0642\u0631\u0627\u064A\u0629 \u0628\u0633\u060C \u0645\u0641\u064A\u0634 \u0643\u062A\u0627\u0628\u0629 \u0639\u0644\u0649 \u0627\u0644\u0645\u0635\u062F\u0631"
           ] })
         ] })
@@ -15900,16 +15207,15 @@ ${warning2}
       search: "M16 16l4 4m-2-9a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
       arrow: "M20 12H4m6-6-6 6 6 6"
     };
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("svg", { viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", strokeWidth: "1.55", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: paths[name] }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("svg", { viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", strokeWidth: "1.55", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: paths[name] }) });
   }
   var notConnected = "\u0645\u0641\u064A\u0634 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644";
   function Dashboard({ rooms: rooms2 }) {
     const { log, source } = useDebts();
-    const { pending } = useApprovals();
-    const [panel, setPanel] = (0, import_react39.useState)(null);
-    const [query, setQuery] = (0, import_react39.useState)("");
-    const searchRef = import_react39.default.useRef(null);
-    import_react39.default.useEffect(() => {
+    const [panel, setPanel] = (0, import_react37.useState)(null);
+    const [query, setQuery] = (0, import_react37.useState)("");
+    const searchRef = import_react37.default.useRef(null);
+    import_react37.default.useEffect(() => {
       if (panel === "search") searchRef.current?.focus();
     }, [panel]);
     const stale = rooms2.filter((room) => room.state === "stale");
@@ -15925,122 +15231,112 @@ ${warning2}
     const recent = [...activity.values()].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, 3);
     const found = rooms2.filter((room) => normalize(room.name).includes(normalize(query)));
     const kinds = { pay: "\u062F\u0641\u0639\u0629 \u0627\u062A\u0633\u062C\u0651\u0644\u062A", add: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0636\u0627\u0641", update: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0639\u062F\u0651\u0644", archive: "\u062D\u0633\u0627\u0628 \u0627\u062A\u0623\u0631\u0634\u0641", restore: "\u062D\u0633\u0627\u0628 \u0631\u062C\u0639" };
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "sl-dash", "aria-labelledby": "sl-dash-title", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("header", { className: "sl-dash-hero", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("p", { className: "sl-dash-kicker", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(BrainMark, {}),
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("section", { className: "sl-dash", "aria-labelledby": "sl-dash-title", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "sl-dash-hero", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("p", { className: "sl-dash-kicker", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(BrainMark, {}),
             " \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h1", { id: "sl-dash-title", children: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0642\u064A\u0627\u062F\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { children: "\u0646\u0638\u0631\u0629 \u0633\u0631\u064A\u0639\u0629 \u0642\u0628\u0644 \u0645\u0627 \u062A\u062F\u062E\u0644 \u0627\u0644\u0645\u0628\u0646\u0649." })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h1", { id: "sl-dash-title", children: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0642\u064A\u0627\u062F\u0629" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { children: "\u0646\u0638\u0631\u0629 \u0633\u0631\u064A\u0639\u0629 \u0642\u0628\u0644 \u0645\u0627 \u062A\u062F\u062E\u0644 \u0627\u0644\u0645\u0628\u0646\u0649." })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(A2, { to: "/hall", className: "sl-dash-enter", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "door" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: "\u062F\u062E\u0648\u0644 \u0627\u0644\u0645\u0628\u0646\u0649" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "arrow" })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(A2, { to: "/hall", className: "sl-dash-enter", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DashboardIcon, { name: "door" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: "\u062F\u062E\u0648\u0644 \u0627\u0644\u0645\u0628\u0646\u0649" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DashboardIcon, { name: "arrow" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dl", { className: "sl-dash-stats", "aria-label": "\u0645\u0644\u062E\u0651\u0635 \u0627\u0644\u0645\u0628\u0646\u0649", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-dash-stat", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dt", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "door" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("dl", { className: "sl-dash-stats", "aria-label": "\u0645\u0644\u062E\u0651\u0635 \u0627\u0644\u0645\u0628\u0646\u0649", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-dash-stat", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("dt", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DashboardIcon, { name: "door" }),
             " \u062D\u0627\u0644\u0629 \u0627\u0644\u0623\u0648\u0636"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dd", { className: "sl-dash-value sl-dash-room-value", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("dd", { className: "sl-dash-value sl-dash-room-value", children: [
             ar2(live.length),
             " \u0634\u063A\u0651\u0627\u0644\u0629 \u0645\u0646 ",
             ar2(rooms2.length)
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dd", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("dd", { children: [
             ar2(empty.length),
             " \u0623\u0648\u0636 \u0645\u0646 \u063A\u064A\u0631 \u0645\u062F\u062E\u0644\u0627\u062A"
           ] }),
-          stale.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dd", { children: [
+          stale.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("dd", { children: [
             ar2(stale.length),
             " \u0645\u062D\u062A\u0627\u062C\u0629 \u062A\u062D\u062F\u064A\u062B"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-dash-stat", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dt", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "pulse" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-dash-stat", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("dt", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DashboardIcon, { name: "pulse" }),
             " \u0622\u062E\u0631 \u0646\u0634\u0627\u0637 \u0645\u0633\u062C\u0651\u0644"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { className: "sl-dash-value", children: recent.length ? arShortDate(recent[0].ts) : notConnected }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { children: "\u0645\u0646 \u0646\u0633\u062E\u0629 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646" })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("dd", { className: "sl-dash-value", children: recent.length ? arShortDate(recent[0].ts) : notConnected }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("dd", { children: "\u0645\u0646 \u0646\u0633\u062E\u0629 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-dash-stat", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dt", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "inbox" }),
-            " \u0645\u0648\u0627\u0641\u0642\u0627\u062A \u0645\u0633\u062A\u0646\u064A\u0629"
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-dash-stat", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("dt", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DashboardIcon, { name: "clock" }),
+            " \u0627\u0644\u0645\u0647\u0627\u0645 \u0648\u0627\u0644\u062A\u0630\u0643\u064A\u0631\u0627\u062A \u0627\u0644\u062C\u0627\u064A\u0629"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { className: "sl-dash-value", children: pending.length ? `${ar2(pending.length)} \u0627\u0642\u062A\u0631\u0627\u062D` : "\u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0645\u0633\u062A\u0646\u064A\u0629" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { children: pending.length ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(A2, { to: "/approvals", children: "\u0627\u0641\u062A\u062D \u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A" }) : "\u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0632\u064A \u0645\u0627 \u0647\u064A" })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("dd", { className: "sl-dash-unlinked", children: notConnected })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "sl-dash-panel", "aria-labelledby": "sl-dash-rooms", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { id: "sl-dash-rooms", children: "\u0627\u0644\u0623\u0648\u0636 \u0648\u0623\u0639\u062F\u0627\u062F\u0647\u0627" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ul", { className: "sl-dash-rooms", children: rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: `sl-dot is-${room.state}`, "aria-hidden": "true" }),
-          room.href ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(A2, { to: room.href, children: room.name }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: room.name }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("small", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("section", { className: "sl-dash-panel", "aria-labelledby": "sl-dash-rooms", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h2", { id: "sl-dash-rooms", children: "\u0627\u0644\u0623\u0648\u0636 \u0648\u0623\u0639\u062F\u0627\u062F\u0647\u0627" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-dash-rooms", children: rooms2.map((room) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: `sl-dot is-${room.state}`, "aria-hidden": "true" }),
+          room.href ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(A2, { to: room.href, children: room.name }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: room.name }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("small", { children: [
             room.stateLabel,
             room.updated ? ` \xB7 \u0622\u062E\u0631 \u062A\u062D\u062F\u064A\u062B ${arShortDate(room.updated)}` : ""
           ] })
         ] }, room.key)) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-dash-lower", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "sl-dash-panel", "aria-labelledby": "sl-dash-activity", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { id: "sl-dash-activity", children: "\u0622\u062E\u0631 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062A \u0627\u0644\u0644\u064A \u0627\u062A\u0636\u0627\u0641\u062A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("p", { className: "sl-dash-meta", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-dash-lower", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("section", { className: "sl-dash-panel", "aria-labelledby": "sl-dash-activity", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h2", { id: "sl-dash-activity", children: "\u0622\u062E\u0631 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062A \u0627\u0644\u0644\u064A \u0627\u062A\u0636\u0627\u0641\u062A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("p", { className: "sl-dash-meta", children: [
             "\u0622\u062E\u0631 \u0642\u0631\u0627\u0621\u0629 \u0645\u0646 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629",
             source.readAt ? `: ${arDate(source.readAt)}` : "",
             "."
           ] }),
-          recent.length ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ul", { className: "sl-dash-activity", children: recent.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { children: [
+          recent.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-dash-activity", children: recent.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { children: [
               kinds[entry.kind],
-              entry.count > 1 && /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("small", { className: "sl-dash-activity-count", children: [
+              entry.count > 1 && /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("small", { className: "sl-dash-activity-count", children: [
                 ar2(entry.count),
                 " \u062D\u0631\u0643\u0627\u062A"
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("time", { dateTime: entry.ts, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("time", { dateTime: entry.ts, children: [
               arShortDate(entry.ts),
               " \xB7 ",
               arTime(entry.ts)
             ] })
-          ] }, `${entry.kind}-${entry.ts}`)) }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-dash-meta", children: notConnected })
+          ] }, `${entry.kind}-${entry.ts}`)) }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-dash-meta", children: notConnected })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "sl-dash-panel", "aria-labelledby": "sl-dash-shortcuts", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { id: "sl-dash-shortcuts", children: "\u0627\u062E\u062A\u0635\u0627\u0631\u0627\u062A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { className: "sl-dash-tools", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("button", { type: "button", "aria-expanded": panel === "search", "aria-controls": "sl-dash-search", onClick: () => setPanel(panel === "search" ? null : "search"), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "search" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("section", { className: "sl-dash-panel", "aria-labelledby": "sl-dash-shortcuts", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h2", { id: "sl-dash-shortcuts", children: "\u0627\u062E\u062A\u0635\u0627\u0631\u0627\u062A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-dash-tools", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("button", { type: "button", "aria-expanded": panel === "search", "aria-controls": "sl-dash-search", onClick: () => setPanel(panel === "search" ? null : "search"), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DashboardIcon, { name: "search" }),
               " \u0627\u0644\u0628\u062D\u062B"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(A2, { to: "/memory", className: "sl-dash-memory", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "bulb" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(A2, { to: "/memory", className: "sl-dash-memory", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DashboardIcon, { name: "bulb" }),
               " \u0630\u0627\u0643\u0631\u062A\u0643"
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(A2, { to: "/approvals", className: "sl-dash-memory", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "inbox" }),
-              " \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A",
-              pending.length ? ` (${ar2(pending.length)})` : ""
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(A2, { to: "/backup", className: "sl-dash-memory", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DashboardIcon, { name: "clock" }),
-              " \u0627\u0644\u0646\u0633\u062E \u0648\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639"
             ] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { id: "sl-dash-search", hidden: panel !== "search", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("label", { className: "sl-dash-search-label", htmlFor: "sl-dash-query", children: "\u0627\u0628\u062D\u062B \u0641\u064A \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u063A\u0631\u0641" }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { ref: searchRef, id: "sl-dash-query", type: "search", value: query, onChange: (event) => setQuery(event.currentTarget.value) }),
-            /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ul", { className: "sl-dash-results", children: found.map((room) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("li", { children: room.href ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(A2, { to: room.href, children: room.name }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: room.name }),
-              /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("small", { children: "\u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644\u0627\u062A" })
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { id: "sl-dash-search", hidden: panel !== "search", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("label", { className: "sl-dash-search-label", htmlFor: "sl-dash-query", children: "\u0627\u0628\u062D\u062B \u0641\u064A \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u063A\u0631\u0641" }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { ref: searchRef, id: "sl-dash-query", type: "search", value: query, onChange: (event) => setQuery(event.currentTarget.value) }),
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-dash-results", children: found.map((room) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("li", { children: room.href ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(A2, { to: room.href, children: room.name }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: room.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("small", { children: "\u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644\u0627\u062A" })
             ] }) }, room.key)) }),
-            found.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-dash-meta", role: "status", children: "\u0645\u0641\u064A\u0634 \u063A\u0631\u0641\u0629 \u0628\u0627\u0644\u0627\u0633\u0645 \u062F\u0647." })
+            found.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-dash-meta", role: "status", children: "\u0645\u0641\u064A\u0634 \u063A\u0631\u0641\u0629 \u0628\u0627\u0644\u0627\u0633\u0645 \u062F\u0647." })
           ] })
         ] })
       ] })
@@ -16072,12 +15368,12 @@ ${warning2}
   function RoomPage({ room, entries }) {
     const kindName = (kind) => kind === "decision" ? "\u0642\u0631\u0627\u0631" : kind === "idea" ? "\u0641\u0643\u0631\u0629" : "\u0645\u0644\u0627\u062D\u0638\u0629";
     const statusName = (status) => status === "done" ? "\u0627\u062A\u0646\u0641\u0651\u0630" : status === "parked" ? "\u0645\u0624\u062C\u0651\u0644" : "\u0645\u0641\u062A\u0648\u062D";
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "sl-roombar", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(A2, { to: "/hall", className: "sl-back", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "sl-roombar", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(A2, { to: "/hall", className: "sl-back", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("path", { d: "M9 6l6 6-6 6" }) }),
         "\u0627\u0644\u0645\u0645\u0631"
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
         Fo,
         {
           title: `\u0623\u0648\u0636\u0629 ${room.name}`,
@@ -16085,65 +15381,55 @@ ${warning2}
           intro: "\u0627\u0644\u0645\u062F\u062E\u0644\u0627\u062A \u0627\u0644\u0644\u064A \u0648\u0633\u0645\u0647\u0627 \u0628\u0627\u0633\u0645 \u0627\u0644\u0623\u0648\u0636\u0629\u060C \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646. \u0642\u0631\u0627\u064A\u0629 \u0628\u0633 \u0645\u0646 \u0647\u0646\u0627\u060C \u0648\u0627\u0644\u0643\u062A\u0627\u0628\u0629 \u0641\u064A \u0623\u0648\u0636\u0629 \u0627\u0644\u0630\u0627\u0643\u0631\u0629."
         }
       ),
-      entries.length ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ul", { className: "sl-entries", children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-entry-title", children: entry.title }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-entry-meta", children: [
+      entries.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("ul", { className: "sl-entries", children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-entry-title", children: entry.title }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-entry-meta", children: [
           kindName(entry.kind),
           " \xB7 ",
           statusName(entry.status),
           " \xB7 ",
           arShortDate(entry.updatedAt)
         ] }),
-        entry.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { className: "sl-entry-tags", children: entry.tags.join(" \xB7 ") }) : null
-      ] }, entry.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644\u0627\u062A \u0645\u0648\u0633\u0648\u0645\u0629 \u0628\u0627\u0644\u0623\u0648\u0636\u0629 \u062F\u064A \u0644\u062D\u062F \u0627\u0644\u0622\u0646." })
+        entry.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { className: "sl-entry-tags", children: entry.tags.join(" \xB7 ") }) : null
+      ] }, entry.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644\u0627\u062A \u0645\u0648\u0633\u0648\u0645\u0629 \u0628\u0627\u0644\u0623\u0648\u0636\u0629 \u062F\u064A \u0644\u062D\u062F \u0627\u0644\u0622\u0646." })
     ] });
   }
   function LedgerClosing() {
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Jo, { children: "\u0627\u0644\u062F\u064A\u0648\u0646 \u0645\u062D\u0641\u0648\u0638\u0629 \u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631 \u0648\u0628\u062A\u062A\u0642\u0631\u064A \u0628\u062C\u0644\u0633\u062A\u0643 \u0628\u0633. \u0627\u0644\u0644\u064A \u0645\u0634 \u062F\u0627\u062E\u0644 \u0628\u062D\u0633\u0627\u0628 \u0645\u0633\u0645\u0648\u062D \u0644\u0647 \u0645\u0627\u064A\u0634\u0648\u0641\u0634 \u0648\u0644\u0627 \u0635\u0641\u060C \u0648\u0627\u0644\u0635\u0641\u062D\u0629 \u0645\u0634 \u0628\u062A\u0643\u062A\u0628 \u0641\u064A \u0623\u064A \u0645\u0635\u062F\u0631 \u0628\u0631\u0647 \u0627\u0644\u0642\u0627\u0639\u062F\u0629." });
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u062F\u064A\u0648\u0646 \u0645\u062D\u0641\u0648\u0638\u0629 \u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631 \u0648\u0628\u062A\u062A\u0642\u0631\u064A \u0628\u062C\u0644\u0633\u062A\u0643 \u0628\u0633. \u0627\u0644\u0644\u064A \u0645\u0634 \u062F\u0627\u062E\u0644 \u0628\u062D\u0633\u0627\u0628 \u0645\u0633\u0645\u0648\u062D \u0644\u0647 \u0645\u0627\u064A\u0634\u0648\u0641\u0634 \u0648\u0644\u0627 \u0635\u0641\u060C \u0648\u0627\u0644\u0635\u0641\u062D\u0629 \u0645\u0634 \u0628\u062A\u0643\u062A\u0628 \u0641\u064A \u0623\u064A \u0645\u0635\u062F\u0631 \u0628\u0631\u0647 \u0627\u0644\u0642\u0627\u0639\u062F\u0629." });
   }
   function Shell() {
     const path = usePath();
-    const { pending } = useApprovals();
     const { byRoom, error } = useRoomEntries();
-    const roomList = (0, import_react39.useMemo)(() => roomsFor(byRoom, error), [byRoom, error]);
+    const roomList = (0, import_react37.useMemo)(() => roomsFor(byRoom, error), [byRoom, error]);
     const page = (() => {
-      if (path === "/hall") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Building, { rooms: roomList });
-      if (path === "/debts") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Debts, {});
-      if (path === "/memory") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(MemoryRoom, {});
-      if (path === "/memory/shared") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(SharedMemory, {});
-      if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(BoardRoom, {});
-      if (path === "/approvals") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(ApprovalsRoom, {});
-      if (path === "/backup") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(BackupRoom, {});
+      if (path === "/hall") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Building, { rooms: roomList });
+      if (path === "/debts") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Debts, {});
+      if (path === "/memory") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(MemoryRoom, {});
+      if (path === "/memory/shared") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(SharedMemory, {});
+      if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(BoardRoom, {});
       if (path.startsWith("/room/")) {
         const key = path.slice("/room/".length);
         const room = roomList.find((item) => item.key === key);
-        if (room) return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(RoomPage, { room, entries: byRoom[key] ?? [] });
+        if (room) return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(RoomPage, { room, entries: byRoom[key] ?? [] });
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Dashboard, { rooms: roomList });
+      return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Dashboard, { rooms: roomList });
     })();
     const closing = (() => {
-      if (path === "/hall" || path === "/debts" || path.startsWith("/room/")) return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(LedgerClosing, {});
-      if (path === "/memory") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Jo, { children: "\u0627\u0644\u0645\u062F\u0627\u062E\u0644 \u062F\u064A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643 \u0648\u0628\u062A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0641\u064A\u0647\u0627 \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
-      if (path === "/memory/shared") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Jo, { children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633\u060C \u0645\u0646 \u0645\u0634\u0631\u0648\u0639 Supabase \u0627\u0644\u0644\u064A \u0633\u0644\u0637\u0627\u0646 \u0648\u0635\u0651\u0644\u0647." });
-      if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Jo, { children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0628\u062A\u062D\u0641\u0638 \u0645\u0633\u0627\u0631\u0627\u062A \u0648\u0623\u0634\u0643\u0627\u0644 \u0648\u0646\u0635\u0648\u0635 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0628\u062C\u0644\u0633\u062A\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0623\u064A \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
-      if (path === "/approvals") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Jo, { children: "\u0645\u0641\u064A\u0634 \u0643\u062A\u0627\u0628\u0629 \u0641\u064A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0642\u0628\u0644 \u0645\u0648\u0627\u0641\u0642\u062A\u0643\u060C \u0648\u0643\u0644 \u0642\u0631\u0627\u0631 \u0645\u062D\u0641\u0648\u0638 \u0628\u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0648\u0642\u062A." });
-      if (path === "/backup") return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Jo, { children: "\u0627\u0644\u0646\u0633\u062E\u0629 \u0628\u062A\u062A\u0648\u0644\u062F \u0628\u0628\u0635\u0645\u0629 \u0648\u0623\u0639\u062F\u0627\u062F\u060C \u0648\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0627\u0644\u062D\u0642\u064A\u0642\u064A \u0628\u0639\u062F \u0644\u0642\u0637\u0629 \u0642\u0628\u0644\u064A\u0629 \u0648\u0645\u0648\u0627\u0641\u0642\u0629 \u0635\u0631\u064A\u062D\u0629." });
-      return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Jo, { children: "\u0627\u0644\u0644\u0648\u062D\u0629 \u0645\u0627 \u0628\u062A\u0639\u0631\u0636\u0634 \u0645\u0628\u0627\u0644\u063A \u0645\u0627\u0644\u064A\u0629." });
+      if (path === "/hall" || path === "/debts" || path.startsWith("/room/")) return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(LedgerClosing, {});
+      if (path === "/memory") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0645\u062F\u0627\u062E\u0644 \u062F\u064A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643 \u0648\u0628\u062A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0641\u064A\u0647\u0627 \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
+      if (path === "/memory/shared") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633\u060C \u0645\u0646 \u0645\u0634\u0631\u0648\u0639 Supabase \u0627\u0644\u0644\u064A \u0633\u0644\u0637\u0627\u0646 \u0648\u0635\u0651\u0644\u0647." });
+      if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0628\u062A\u062D\u0641\u0638 \u0645\u0633\u0627\u0631\u0627\u062A \u0648\u0623\u0634\u0643\u0627\u0644 \u0648\u0646\u0635\u0648\u0635 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0628\u062C\u0644\u0633\u062A\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0623\u064A \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
+      return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0644\u0648\u062D\u0629 \u0645\u0627 \u0628\u062A\u0639\u0631\u0636\u0634 \u0645\u0628\u0627\u0644\u063A \u0645\u0627\u0644\u064A\u0629." });
     })();
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)(import_jsx_runtime35.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("nav", { className: "sl-nav", "aria-label": "\u0635\u0641\u062D\u0627\u062A \u0627\u0644\u0645\u0644\u0641", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("a", { href: "#/", "aria-current": path === "/" ? "page" : void 0, children: "\u0627\u0644\u0644\u0648\u062D\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("a", { href: "#/hall", "aria-current": path === "/hall" ? "page" : void 0, children: "\u0627\u0644\u0645\u0645\u0631" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("a", { href: "#/debts", "aria-current": path === "/debts" ? "page" : void 0, children: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("a", { href: "#/memory", "aria-current": path === "/memory" ? "page" : void 0, children: "\u0627\u0644\u0630\u0627\u0643\u0631\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("a", { href: "#/board", "aria-current": path === "/board" ? "page" : void 0, children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("a", { href: "#/approvals", "aria-current": path === "/approvals" ? "page" : void 0, children: [
-          "\u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A",
-          pending.length ? ` (${ar2(pending.length)})` : ""
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("a", { href: "#/backup", "aria-current": path === "/backup" ? "page" : void 0, children: "\u0627\u0644\u0646\u0633\u062E" }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("span", { className: "sl-nav-right", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(AccountChip, {}),
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(import_jsx_runtime33.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("nav", { className: "sl-nav", "aria-label": "\u0635\u0641\u062D\u0627\u062A \u0627\u0644\u0645\u0644\u0641", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("a", { href: "#/", "aria-current": path === "/" ? "page" : void 0, children: "\u0627\u0644\u0644\u0648\u062D\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("a", { href: "#/hall", "aria-current": path === "/hall" ? "page" : void 0, children: "\u0627\u0644\u0645\u0645\u0631" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("a", { href: "#/debts", "aria-current": path === "/debts" ? "page" : void 0, children: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("a", { href: "#/memory", "aria-current": path === "/memory" ? "page" : void 0, children: "\u0627\u0644\u0630\u0627\u0643\u0631\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("a", { href: "#/board", "aria-current": path === "/board" ? "page" : void 0, children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629" }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { className: "sl-nav-right", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(AccountChip, {}),
           "\u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646"
         ] })
       ] }),
@@ -16152,11 +15438,11 @@ ${warning2}
     ] });
   }
   function App() {
-    return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(cu, { lang: "ar", dir: "rtl", children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(AuthProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(AuthGate, { children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(DebtsProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(ApprovalsProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Shell, {}) }) }) }) }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(cu, { lang: "ar", dir: "rtl", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(AuthProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(AuthGate, { children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(DebtsProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Shell, {}) }) }) }) });
   }
 
   // src/main.tsx
-  var import_jsx_runtime36 = __toESM(require_jsx_runtime());
+  var import_jsx_runtime34 = __toESM(require_jsx_runtime());
   function keepInsideOneTab() {
     const clean = () => {
       document.querySelectorAll("a[target]").forEach((anchor) => {
@@ -16189,7 +15475,7 @@ ${warning2}
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register);
   }
-  (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime36.jsx)(FileRouter, { children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(App, {}) }));
+  (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime34.jsx)(FileRouter, { children: /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(App, {}) }));
 })();
 /*! Bundled license information:
 
