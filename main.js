@@ -13839,7 +13839,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     }
     if (node.type === "text") {
       context.font = `600 ${node.size}px "Segoe UI", Tahoma, sans-serif`;
-      context.textAlign = "right";
+      context.textAlign = "left";
       context.textBaseline = "top";
       const lines = node.text.split("\n");
       lines.forEach((line, index) => {
@@ -14020,8 +14020,9 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       const [x2, y] = point(event);
       if (draft.tool === "text") {
         const id2 = newId2("t");
-        setEditing({ id: id2, x: x2, y, value: "" });
-        patchActive([...active.nodes, { id: id2, type: "text", color: draft.color, size: draft.size, x: x2, y, text: "" }]);
+        const tx = Math.max(8, Math.min(x2, size.w - 80));
+        setEditing({ id: id2, x: tx, y, value: "" });
+        patchActive([...active.nodes, { id: id2, type: "text", color: draft.color, size: draft.size, x: tx, y, text: "" }]);
         return;
       }
       if (draft.tool === "move") {
