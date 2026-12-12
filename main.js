@@ -15228,6 +15228,31 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
 
   // src/main.tsx
   var import_jsx_runtime34 = __toESM(require_jsx_runtime());
+  function keepInsideOneTab() {
+    const clean = () => {
+      document.querySelectorAll("a[target]").forEach((anchor) => {
+        const href = anchor.getAttribute("href") || "";
+        if (href.startsWith("#")) {
+          anchor.removeAttribute("target");
+          anchor.removeAttribute("rel");
+        }
+      });
+    };
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      const anchor = target && target.closest ? target.closest("a") : null;
+      if (!anchor) return;
+      const href = anchor.getAttribute("href") || "";
+      if (!href.startsWith("#")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const next = href.slice(1);
+      if (window.location.hash.slice(1) !== next) window.location.hash = next;
+    }, true);
+    clean();
+    new MutationObserver(clean).observe(document.body, { childList: true, subtree: true });
+  }
+  keepInsideOneTab();
   (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime34.jsx)(FileRouter, { children: /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(App, {}) }));
 })();
 /*! Bundled license information:
