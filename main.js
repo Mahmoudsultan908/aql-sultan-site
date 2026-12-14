@@ -18038,7 +18038,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0635\u0646\u062F\u0648\u0642 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634.");
       }
     };
-    const chosenPot = dashboard.pots.some((row) => row.id === pot) ? pot : dashboard.pots[0]?.id || "";
+    const pots = (0, import_react50.useMemo)(() => {
+      const seen = /* @__PURE__ */ new Set();
+      return dashboard.pots.filter((row) => seen.has(row.id) ? false : (seen.add(row.id), true));
+    }, [dashboard]);
+    const chosenPot = pots.some((row) => row.id === pot) ? pot : pots[0]?.id || "";
     const add = (direction) => {
       const value = Number(potAmount);
       if (!chosenPot || !(value > 0)) {
@@ -18152,7 +18156,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "sl-form-actions", children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("button", { type: "button", className: "sl-btn", disabled: busy, onClick: () => {
         void createPot();
       }, children: "\u0623\u0636\u0641 \u0635\u0646\u062F\u0648\u0642" }) }),
-      dashboard.pots.length ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("ul", { className: "sl-pots", children: dashboard.pots.map((row) => /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("li", { className: "sl-pot", children: [
+      pots.length ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("ul", { className: "sl-pots", children: pots.map((row) => /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("li", { className: "sl-pot", children: [
         /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { className: "sl-pot-name", children: row.name }),
         /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("span", { className: "sl-pot-balance", children: [
           money(row.balance),
@@ -18162,7 +18166,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "sl-form-row", children: [
         /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("label", { className: "sl-field", children: [
           /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: "\u0627\u0644\u0635\u0646\u062F\u0648\u0642" }),
-          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("select", { value: chosenPot, onChange: (event) => setPot(event.currentTarget.value), children: dashboard.pots.map((row) => /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("option", { value: row.id, children: row.name }, row.id)) })
+          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("select", { value: chosenPot, onChange: (event) => setPot(event.currentTarget.value), children: pots.map((row) => /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("option", { value: row.id, children: row.name }, row.id)) })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("label", { className: "sl-field", children: [
           /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: "\u0645\u0628\u0644\u063A" }),
@@ -18170,8 +18174,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         ] })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "sl-form-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("button", { type: "button", className: "sl-btn is-primary", disabled: busy || !dashboard.pots.length, onClick: () => add("in"), children: "\u0623\u0636\u0641 \u0644\u0644\u0635\u0646\u062F\u0648\u0642" }),
-        /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("button", { type: "button", className: "sl-btn", disabled: busy || !dashboard.pots.length, onClick: () => add("out"), children: "\u0627\u0633\u062D\u0628 \u0645\u0646\u0647" })
+        /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("button", { type: "button", className: "sl-btn is-primary", disabled: busy || !pots.length, onClick: () => add("in"), children: "\u0623\u0636\u0641 \u0644\u0644\u0635\u0646\u062F\u0648\u0642" }),
+        /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("button", { type: "button", className: "sl-btn", disabled: busy || !pots.length, onClick: () => add("out"), children: "\u0627\u0633\u062D\u0628 \u0645\u0646\u0647" })
       ] }),
       problem ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null
     ] });
