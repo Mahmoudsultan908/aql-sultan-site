@@ -14424,7 +14424,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       const timer = setTimeout(() => setToast(""), 3200);
       return () => clearTimeout(timer);
     }, [toast]);
-    const rows = Array.isArray(entries) ? entries : [];
+    const rows = (0, import_react36.useMemo)(() => {
+      const seen = /* @__PURE__ */ new Set();
+      const all = Array.isArray(entries) ? entries : [];
+      return all.filter((row) => seen.has(row.id) ? false : (seen.add(row.id), true));
+    }, [entries]);
     const live = rows.filter((entry) => !entry.deleted);
     const counts = {
       idea: live.filter((entry) => entry.kind === "idea").length,
@@ -14442,6 +14446,12 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
       });
     }, [rows, kind, query, showDeleted, stateFilter, confidenceFilter]);
+    const [page, setPage] = (0, import_react36.useState)(1);
+    (0, import_react36.useEffect)(() => {
+      setPage(1);
+    }, [kind, query, showDeleted, stateFilter, confidenceFilter]);
+    const PAGE_SIZE = 40;
+    const visible = (0, import_react36.useMemo)(() => shown.slice(0, page * PAGE_SIZE), [shown, page]);
     async function upsert(entry) {
       if (stageConflict && readBaseline) {
         try {
@@ -14562,7 +14572,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-filter-group", role: "group", "aria-label": "\u0646\u0648\u0639 \u0627\u0644\u0645\u062F\u062E\u0644", children: [["all", "\u0627\u0644\u0643\u0644"], ...KINDS.map((key) => [key, kindLabel[key]])].map(([value, label]) => /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: "sl-chip", "aria-pressed": kind === value, onClick: () => setKind(value), children: label }, value)) })
       ] }),
-      shown.length ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("ul", { className: "sl-mem-list", children: shown.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
+      shown.length ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("ul", { className: "sl-mem-list", children: visible.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
         EntryCard,
         {
           entry,
@@ -14574,6 +14584,12 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         },
         entry.id
       )) }) : /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-empty", children: rows.length ? "\u0645\u0641\u064A\u0634 \u0645\u062F\u062E\u0644 \u0645\u0637\u0627\u0628\u0642. \u0627\u0645\u0633\u062D \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0631\u062C\u0651\u0639 \u0627\u0644\u0641\u0644\u0627\u062A\u0631 \u0644\u0644\u0643\u0644." : "\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0645\u0643\u062A\u0648\u0628\u0629. \u0627\u0628\u062F\u0623 \u0628\u0623\u0648\u0644 \u0641\u0643\u0631\u0629 \u0623\u0648 \u0623\u0648\u0644 \u0642\u0631\u0627\u0631." }),
+      shown.length > visible.length ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-form-actions", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("button", { type: "button", className: "sl-btn", onClick: () => setPage((value) => value + 1), children: [
+        "\u0627\u0639\u0631\u0636 \u0627\u0644\u0645\u0632\u064A\u062F (",
+        ar2(shown.length - visible.length),
+        " \u0641\u0627\u0636\u0644)"
+      ] }) }) : null,
+      shown.length ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-form-hint", children: `\u0638\u0627\u0647\u0631 ${ar2(visible.length)} \u0645\u0646 ${ar2(shown.length)} \u0645\u062F\u062E\u0644` }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-block", children: [
         /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-block-head", children: [
           /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { className: "sl-block-title", children: "\u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" }),
@@ -18897,7 +18913,7 @@ ${warning2}
       if (path === "/memory") return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Jo, { children: "\u0627\u0644\u0645\u062F\u0627\u062E\u0644 \u062F\u064A \u0628\u062A\u062A\u0643\u062A\u0628 \u0628\u0625\u064A\u062F\u0643 \u0648\u0628\u062A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0641\u064A\u0647\u0627 \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
       if (path === "/memory/shared") return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Jo, { children: "\u0642\u0631\u0627\u0621\u0629 \u0628\u0633\u060C \u0645\u0646 \u0645\u0634\u0631\u0648\u0639 Supabase \u0627\u0644\u0644\u064A \u0633\u0644\u0637\u0627\u0646 \u0648\u0635\u0651\u0644\u0647." });
       if (path === "/board") return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Jo, { children: "\u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0628\u062A\u062D\u0641\u0638 \u0645\u0633\u0627\u0631\u0627\u062A \u0648\u0623\u0634\u0643\u0627\u0644 \u0648\u0646\u0635\u0648\u0635 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0628\u062C\u0644\u0633\u062A\u0643\u060C \u0648\u0645\u0641\u064A\u0634 \u0623\u064A \u0642\u0631\u0627\u064A\u0629 \u0645\u0646 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0634\u063A\u0644." });
-      if (path === "/approvals") return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Jo, { children: "\u0645\u0641\u064A\u0634 \u0643\u062A\u0627\u0628\u0629 \u0641\u064A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0642\u0628\u0644 \u0645\u0648\u0627\u0641\u0642\u062A\u0643\u060C \u0648\u0643\u0644 \u0642\u0631\u0627\u0631 \u0645\u062D\u0641\u0648\u0638 \u0628\u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0648\u0642\u062A." });
+      if (path === "/approvals") return null;
       return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Jo, { children: "\u0627\u0644\u0644\u0648\u062D\u0629 \u0645\u0627 \u0628\u062A\u0639\u0631\u0636\u0634 \u0645\u0628\u0627\u0644\u063A \u0645\u0627\u0644\u064A\u0629." });
     })();
     return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)(import_jsx_runtime46.Fragment, { children: [
