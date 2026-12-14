@@ -1,7 +1,7 @@
 /* عقل سلطان — service worker بسيط: كاش للهيكل الأساسي عشان يفتح بسرعة،
    والشبكة الأول للصفحات والملفات عشان أي تحديث يوصل على طول. */
-const CACHE = 'aql-sultan-v14';
-const SHELL = ['./', './index.html', './main.js?v=20261214-10', './main.css?v=20261214-10', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'aql-sultan-v15';
+const SHELL = ['./', './index.html', './main.js?v=20261214-11', './main.css?v=20261214-11', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
