@@ -12892,6 +12892,20 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   function normalize(text) {
     return text.replace(/[٠-٩]/g, (digit) => String(DIGITS.indexOf(digit))).replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ة/g, "\u0647").replace(/[ـ\u064B-\u0652]/g, "").toLowerCase().trim();
   }
+  function cleanBody(text) {
+    let t = String(text ?? "");
+    t = t.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+    const trimmed = t.trim();
+    if (trimmed.startsWith("{")) {
+      try {
+        const o = JSON.parse(trimmed);
+        const parts = [o.note, o.body, o.title, o.status ? `\u0627\u0644\u062D\u0627\u0644\u0629: ${String(o.status)}` : ""].filter((v) => typeof v === "string" && v.trim());
+        if (parts.length) t = parts.join(" \xB7 ");
+      } catch {
+      }
+    }
+    return t.replace(/^#{1,6}\s*/gm, "").replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, a, b) => b || a).replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+  }
 
   // src/memory.ts
   var confidenceLabel = { confirmed: "\u0645\u0624\u0643\u062F", likely: "\u0645\u0631\u062C\u0651\u062D", inferred: "\u0627\u0633\u062A\u0646\u062A\u0627\u062C" };
@@ -13189,7 +13203,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     ] });
   }
   function ApprovalsRoom({ isolated = false }) {
-    const { pending, decided, approve, approveEdited, reject } = useApprovals();
+    const { pending, decided, ready, approve, approveEdited, reject } = useApprovals();
     const [editing, setEditing] = (0, import_react32.useState)(null);
     const [busy, setBusy] = (0, import_react32.useState)("");
     const [toast, setToast] = (0, import_react32.useState)("");
@@ -13230,11 +13244,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         Fo,
         {
           title: "\u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A",
-          fact: `${ar2(pending.length)} \u0627\u0642\u062A\u0631\u0627\u062D \u0645\u0633\u062A\u0646\u064A \xB7 ${ar2(decided.length)} \u0642\u0631\u0627\u0631 \u0645\u0633\u062C\u0651\u0644`,
+          fact: ready ? `${ar2(pending.length)} \u0627\u0642\u062A\u0631\u0627\u062D \u0645\u0633\u062A\u0646\u064A \xB7 ${ar2(decided.length)} \u0642\u0631\u0627\u0631 \u0645\u0633\u062C\u0651\u0644` : "\u0628\u0646\u062C\u0647\u0632 \u0627\u0644\u0635\u0646\u062F\u0648\u0642\u2026",
           intro: isolated ? "\u0627\u062E\u062A\u0628\u0627\u0631 \u0645\u0639\u0632\u0648\u0644 \u0628\u0628\u064A\u0627\u0646\u0627\u062A \u0648\u0647\u0645\u064A\u0629. \u0627\u0644\u0627\u0642\u062A\u0631\u0627\u062D \u0645\u0634 \u0628\u064A\u063A\u064A\u0631 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0642\u0628\u0644 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629. \u0623\u064A \u062A\u0639\u062F\u064A\u0644 \u0623\u062D\u062F\u062B \u0628\u064A\u0648\u0642\u0641 \u0627\u0644\u062A\u0646\u0641\u064A\u0630." : "\u0627\u0642\u062A\u0631\u0627\u062D\u0627\u062A \u0639\u0644\u0649 \u0627\u0644\u0633\u064A\u0631\u0641\u0631 \u0645\u0646 \u062D\u0633\u0627\u0628\u0627\u062A \u062A\u0627\u0646\u064A\u0629 (\u0623\u0648 \u0645\u0646 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629). \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0628\u062A\u0646\u0641\u0630 \u0627\u0644\u062A\u063A\u064A\u064A\u0631 \u0641\u064A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0641\u0639\u0644\u064B\u0627\u060C \u0648\u0627\u0644\u0631\u0641\u0636 \u0628\u064A\u0633\u064A\u0628\u0647\u0627 \u0632\u064A \u0645\u0627 \u0647\u064A."
         }
       ),
-      pending.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u0627\u0642\u062A\u0631\u0627\u062D\u0627\u062A \u0645\u0633\u062A\u0646\u064A\u0629 \u0641\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629." }) : /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("ul", { className: "sl-ap-list", children: batches.map(([batch, list]) => /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("li", { className: "sl-ap-batch", children: [
+      !ready ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "sl-empty", children: "\u0628\u0646\u062C\u0647\u0632 \u0627\u0644\u0635\u0646\u062F\u0648\u0642\u2026" }) : pending.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "sl-empty", children: "\u0645\u0641\u064A\u0634 \u0627\u0642\u062A\u0631\u0627\u062D\u0627\u062A \u0645\u0633\u062A\u0646\u064A\u0629 \u062F\u0644\u0648\u0642\u062A\u064A." }) : /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("ul", { className: "sl-ap-list", children: batches.map(([batch, list]) => /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("li", { className: "sl-ap-batch", children: [
         /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "sl-ap-batch-head", children: [
           /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("p", { className: "sl-ap-source", children: list[0].source }),
@@ -14116,7 +14130,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h3", { className: "sl-mem-title", children: entry.title }),
         entry.pinned && !entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { className: "sl-mem-pin", title: "\u0645\u062B\u0628\u0651\u062A", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(PinIcon, { filled: true }) }) : null
       ] }),
-      entry.body ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-mem-body", children: entry.body }) : null,
+      entry.body && cleanBody(entry.body) ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "sl-mem-body", children: cleanBody(entry.body) }) : null,
       entry.tags.length ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("ul", { className: "sl-mem-tags", children: entry.tags.map((tag) => /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("li", { children: tag }, tag)) }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "sl-mem-foot", children: [
         /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { className: `sl-tag ${entry.status === "done" ? "is-done" : entry.status === "open" ? "is-live" : "is-quiet"}`, children: entry.deleted ? "\u0645\u062D\u0630\u0648\u0641 \u0646\u0627\u0639\u0645" : statusLabel[entry.status] }),
@@ -14723,6 +14737,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   function TasksRoom() {
     const { request } = useAuth();
     const [tasks, setTasks] = (0, import_react37.useState)([]);
+    const [loaded, setLoaded] = (0, import_react37.useState)(false);
     const [line, setLine] = (0, import_react37.useState)("");
     const [message, setMessage] = (0, import_react37.useState)("");
     const [problem, setProblem] = (0, import_react37.useState)("");
@@ -14732,6 +14747,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       if (!response.ok) throw new Error(`\u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u0642\u0631\u0627 \u0627\u0644\u0645\u0647\u0627\u0645 (${response.status}).`);
       const rows = await response.json();
       setTasks(Array.isArray(rows) ? rows.map(normalize2) : []);
+      setLoaded(true);
     }, [request]);
     (0, import_react37.useEffect)(() => {
       void load().catch((error) => setProblem(error instanceof Error ? error.message : "\u062A\u0639\u0630\u0631\u062A \u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0645\u0647\u0627\u0645."));
@@ -14780,7 +14796,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     }, [tasks]);
     const overdue = sorted.filter((t) => t.status !== "done" && t.task.due && t.task.due < (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
     return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-block sl-tasks", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Fo, { title: "\u0627\u0644\u0645\u0647\u0627\u0645", fact: `${ar2(tasks.filter((t) => t.status !== "done").length)} \u0645\u0641\u062A\u0648\u062D\u0629`, intro: "\u0627\u0643\u062A\u0628 \u0627\u0644\u0645\u0647\u0645\u0629 \u0641\u064A \u0633\u0637\u0631 \u0648\u0627\u062D\u062F: \u0627\u0644\u0639\u0646\u0648\u0627\u0646\u060C \u0648@\u0648\u0633\u0645 \u0644\u0648 \u0639\u0627\u064A\u0632\u060C \u0648\u0643\u0644\u0645\u0629 \xAB\u0627\u0644\u064A\u0648\u0645\xBB \u0623\u0648 \xAB\u063A\u062F\u0627\xBB \u0623\u0648 \xAB\u0628\u0639\u062F \u063A\u062F\xBB \u0644\u0644\u0645\u0648\u0639\u062F." }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Fo, { title: "\u0627\u0644\u0645\u0647\u0627\u0645", fact: loaded ? `${ar2(tasks.filter((t) => t.status !== "done").length)} \u0645\u0641\u062A\u0648\u062D\u0629 \xB7 \u0645\u0646\u0647\u0627 ${ar2(tasks.filter((t) => t.status !== "done" && t.task.due && t.task.due <= (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)).length)} \u0645\u0633\u062A\u062D\u0642\u0629` : "\u0628\u0646\u062C\u0647\u0632 \u0627\u0644\u0623\u0631\u0642\u0627\u0645\u2026", intro: "\u0627\u0643\u062A\u0628 \u0627\u0644\u0645\u0647\u0645\u0629 \u0641\u064A \u0633\u0637\u0631 \u0648\u0627\u062D\u062F: \u0627\u0644\u0639\u0646\u0648\u0627\u0646\u060C \u0648@\u0648\u0633\u0645 \u0644\u0648 \u0639\u0627\u064A\u0632\u060C \u0648\u0643\u0644\u0645\u0629 \xAB\u0627\u0644\u064A\u0648\u0645\xBB \u0623\u0648 \xAB\u063A\u062F\u0627\xBB \u0623\u0648 \xAB\u0628\u0639\u062F \u063A\u062F\xBB \u0644\u0644\u0645\u0648\u0639\u062F." }),
       /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "sl-task-add", children: [
         /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
           "input",
@@ -14841,7 +14857,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         ] })
       ] }, task.id)) }),
       !sorted.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Zo, { children: "\u0645\u0641\u064A\u0634 \u0645\u0647\u0627\u0645 \u0644\u0633\u0647. \u0623\u0648\u0644 \u0645\u0647\u0645\u0629 \u062A\u0643\u062A\u0628\u0647\u0627 \u0628\u062A\u0638\u0647\u0631 \u0647\u0646\u0627." }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0645\u0647\u0627\u0645 \u0628\u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0646\u0641\u0633 \u0630\u0627\u0643\u0631\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646\u060C \u0648\u0643\u0644 \u062A\u0639\u062F\u064A\u0644 \u0645\u0646 \u062D\u0633\u0627\u0628 \u0645\u0634 \u0645\u0631\u0627\u062C\u0639 \u0628\u064A\u0631\u0648\u062D \u0644\u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A." })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Jo, { children: "\u0627\u0644\u0645\u0647\u0627\u0645 \u0628\u062A\u062A\u062D\u0641\u0638 \u0641\u064A \u0646\u0641\u0633 \u0630\u0627\u0643\u0631\u0629 \u0639\u0642\u0644 \u0633\u0644\u0637\u0627\u0646\u060C \u0648\u0643\u0644 \u062A\u0639\u062F\u064A\u0644 \u0628\u064A\u062A\u0633\u062C\u0644 \u0628\u0627\u0633\u0645 \u0635\u0627\u062D\u0628\u0647 \u0648\u0648\u0642\u062A\u0647. \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u0644\u064A \u0645\u0634 \u0645\u0631\u0627\u062C\u0639\u060C \u062A\u0639\u062F\u064A\u0644\u0647\u0627 \u0628\u064A\u0631\u0648\u062D \u0644\u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0627\u062A." })
     ] });
   }
 
@@ -15084,7 +15100,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       empty ? /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(Zo, { children: "\u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0645\u0633\u062A\u0646\u064A\u0629 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629." }) : null,
       data2 && data2.counts.tasks ? /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("strong", { children: [
-          "\u0645\u0647\u0627\u0645: ",
+          "\u0645\u0647\u0627\u0645 \u0645\u0633\u062A\u062D\u0642\u0629 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629 \u0623\u0648 \u0645\u062A\u0623\u062E\u0631\u0629: ",
           ar2(data2.counts.tasks),
           data2.counts.overdueTasks ? ` (\u0645\u0646\u0647\u0627 ${ar2(data2.counts.overdueTasks)} \u0645\u062A\u0623\u062E\u0631\u0629)` : ""
         ] }),
@@ -16998,6 +17014,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const [problem, setProblem] = (0, import_react46.useState)("");
     const [busy, setBusy] = (0, import_react46.useState)(false);
     const [done, setDone] = (0, import_react46.useState)("");
+    const [preview, setPreview] = (0, import_react46.useState)(null);
+    const [payload, setPayload] = (0, import_react46.useState)(null);
     const loadCounts = (0, import_react46.useCallback)(async () => {
       if (!session) return;
       const response = await request("/rest/v1/rpc/export_all", { method: "POST", body: "{}" });
@@ -17022,15 +17040,49 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4e3);
     };
-    const downloadJson = () => {
+    const runPreview = () => {
       setBusy(true);
       setProblem("");
       setDone("");
       void (async () => {
         try {
           const response = await request("/rest/v1/rpc/export_all", { method: "POST", body: "{}" });
-          if (!response.ok) throw new Error(`\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0645\u0627 \u0627\u0634\u062A\u063A\u0644\u0634 (${response.status}).`);
+          if (!response.ok) throw new Error(`\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0645\u0627 \u0627\u0634\u062A\u063A\u0644\u062A\u0634 (${response.status}).`);
           const body = await response.json();
+          const text = JSON.stringify(body, null, 2);
+          const arrays = Object.keys(body).filter((key) => Array.isArray(body[key]));
+          const rows = arrays.reduce((sum, key) => sum + body[key].length, 0);
+          const biggest = arrays.map((key) => [key, body[key].length]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([key, n]) => `${LABEL[key] || key}: ${ar2(n)}`);
+          const sample = [];
+          for (const key of arrays) {
+            for (const item of body[key]) {
+              const name = item && (item.title || item.name || item.label);
+              if (typeof name === "string" && name.trim()) sample.push(String(name).trim());
+              if (sample.length >= 5) break;
+            }
+            if (sample.length >= 5) break;
+          }
+          setPayload(body);
+          setPreview({ tables: arrays.length, rows, kb: Math.max(1, Math.round(text.length / 1024)), sample, biggest });
+        } catch (error) {
+          setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0645\u0627 \u0627\u0634\u062A\u063A\u0644\u062A\u0634.");
+        } finally {
+          setBusy(false);
+        }
+      })();
+    };
+    const downloadJson = () => {
+      setBusy(true);
+      setProblem("");
+      setDone("");
+      void (async () => {
+        try {
+          let body = payload;
+          if (!body) {
+            const response = await request("/rest/v1/rpc/export_all", { method: "POST", body: "{}" });
+            if (!response.ok) throw new Error(`\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0645\u0627 \u0627\u0634\u062A\u063A\u0644\u0634 (${response.status}).`);
+            body = await response.json();
+          }
           const text = JSON.stringify(body, null, 2);
           save(new Blob([text], { type: "application/json" }), `aql-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`);
           setDone(`\u0627\u062A\u0646\u0632\u0651\u0644 JSON \u0628\u062D\u062C\u0645 ${ar2(Math.round(text.length / 1024))} \u0643\u064A\u0644\u0648\u0628\u0627\u064A\u062A.`);
@@ -17070,10 +17122,36 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("strong", { children: ar2(counts[key]) })
       ] }, key)) }) : null,
       counts ? /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "sl-muted", children: Object.keys(counts).map((key) => `${LABEL[key] || key}: ${ar2(counts[key])}`).join(" \xB7 ") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "sl-form-msg is-warn", role: "note", children: "\u0627\u0644\u0645\u0644\u0641 \u062F\u0647 \u0641\u064A\u0647 \u0643\u0644 \u0628\u064A\u0627\u0646\u0627\u062A\u0643 \u2014 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0648\u0627\u0644\u062F\u064A\u0648\u0646 \u0648\u0627\u0644\u0635\u062D\u0629 \u0648\u0627\u0644\u0639\u0627\u062F\u0627\u062A \u0648\u0627\u0644\u0645\u0647\u0627\u0645 \u2014 \u0643\u0646\u0635 \u0645\u0642\u0631\u0648\u0621 \u0645\u0646 \u063A\u064A\u0631 \u062A\u0634\u0641\u064A\u0631. \u0633\u064A\u0628\u0647 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643\u060C \u0648\u0645\u062A\u0628\u0639\u062A\u0648\u0634 \u0639\u0644\u0649 \u0648\u0627\u062A\u0633\u0627\u0628 \u0648\u0644\u0627 \u0625\u064A\u0645\u064A\u0644 \u0648\u0644\u0627 \u062A\u062D\u0637\u0647 \u0641\u064A \u0645\u0643\u0627\u0646 \u0645\u0634\u062A\u0631\u0643." }),
       /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("div", { className: "sl-form-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("button", { type: "button", className: "sl-btn", disabled: busy, onClick: runPreview, children: "\u0627\u0639\u0631\u0636 \u0645\u0639\u0627\u064A\u0646\u0629 \u0642\u0628\u0644 \u0627\u0644\u062A\u0646\u0632\u064A\u0644" }),
         /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("button", { type: "button", className: "sl-btn is-primary", disabled: busy, onClick: downloadJson, children: "\u0646\u0632\u0651\u0644 JSON" }),
         /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("button", { type: "button", className: "sl-btn", disabled: busy, onClick: downloadMarkdown, children: "\u0646\u0632\u0651\u0644 Markdown" })
       ] }),
+      preview ? /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("div", { className: "sl-export-preview", id: "export-preview", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("p", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("strong", { children: "\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629:" }),
+          " ",
+          ar2(preview.tables),
+          " \u062C\u062F\u0648\u0644 \xB7 ",
+          ar2(preview.rows),
+          " \u0635\u0641 \xB7 \u062D\u0648\u0627\u0644\u064A ",
+          ar2(preview.kb),
+          " \u0643\u064A\u0644\u0648\u0628\u0627\u064A\u062A."
+        ] }),
+        preview.biggest.length ? /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("p", { className: "sl-muted", children: [
+          "\u0623\u0643\u0628\u0631 \u0627\u0644\u062C\u062F\u0627\u0648\u0644: ",
+          preview.biggest.join(" \xB7 ")
+        ] }) : null,
+        preview.sample.length ? /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("p", { className: "sl-muted", children: [
+          "\u0623\u0648\u0644 \u0627\u0644\u0644\u064A \u0647\u064A\u0637\u0644\u0639 \u0641\u064A \u0627\u0644\u0645\u0644\u0641: ",
+          preview.sample.map((name, index) => /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("span", { children: [
+            index ? " \xB7 " : "",
+            name
+          ] }, index))
+        ] }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "sl-muted", children: "\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u062F\u064A \u0645\u0646 \u0646\u0641\u0633 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0644\u064A \u0647\u064A\u062A\u0646\u0632\u0651\u0644\u060C \u0645\u0634 \u0639\u064A\u0651\u0646\u0629 \u0645\u0646\u0641\u0635\u0644\u0629." })
+      ] }) : null,
       done ? /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "sl-form-msg is-ok", children: done }) : null,
       problem ? /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("p", { className: "sl-form-msg is-err", role: "alert", children: problem }) : null
     ] }) });
@@ -18329,7 +18407,7 @@ ${warning2}
     setTimeout(() => URL.revokeObjectURL(url), 2e3);
   }
   function Debts() {
-    const { accounts, payments, log, source, totals, busy, createAccount } = useDebts();
+    const { accounts, payments, log, source, totals, ready, busy, createAccount } = useDebts();
     const { oweAccounts, owedAccounts, oweOpen, owedOpen, oweTotal, owedTotal, owePaid, owedPaid, openCount } = totals;
     const [tab, setTab] = (0, import_react50.useState)("owe");
     const [state, setState] = (0, import_react50.useState)("all");
@@ -18366,7 +18444,7 @@ ${warning2}
         Fo,
         {
           title: "\u0623\u0648\u0636\u0629 \u0627\u0644\u062F\u064A\u0648\u0646",
-          fact: `${ar2(accounts.filter((account) => !account.archived).length)} \u062D\u0633\u0627\u0628 \xB7 ${ar2(openCount)} \u0645\u0641\u062A\u0648\u062D \xB7 ${ar2(payments.filter((payment) => !accounts.some((account) => account.id === payment.accountId && account.archived)).length)} \u062D\u0631\u0643\u0629 \u062F\u0641\u0639`,
+          fact: ready ? `${ar2(accounts.filter((account) => !account.archived).length)} \u062D\u0633\u0627\u0628 \xB7 ${ar2(openCount)} \u0645\u0641\u062A\u0648\u062D \xB7 ${ar2(payments.filter((payment) => !accounts.some((account) => account.id === payment.accountId && account.archived)).length)} \u062D\u0631\u0643\u0629 \u062F\u0641\u0639` : "\u0628\u0646\u062C\u0647\u0632 \u0627\u0644\u0623\u0631\u0642\u0627\u0645\u2026",
           intro: "\u0627\u0644\u0644\u064A \u0639\u0644\u064A\u0651\u0627 \u0648\u0627\u0644\u0644\u064A \u0644\u064A\u0651\u0627\u060C \u0645\u0646 \u0633\u062C\u0644 \u0627\u0644\u062F\u064A\u0648\u0646 \u0641\u064A \u0627\u0644\u0642\u0627\u0639\u062F\u0629. \u0643\u0644 \u062D\u0633\u0627\u0628 \u0645\u0639\u0627\u0647 \u062A\u0627\u0631\u064A\u062E\u0647\u060C \u0648\u0643\u0644 \u062F\u0641\u0639\u0629 \u0645\u0633\u062C\u0651\u0644\u0629 \u0628\u062A\u0627\u0631\u064A\u062E\u0647\u0627."
         }
       ),
