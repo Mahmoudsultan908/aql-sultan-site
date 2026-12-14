@@ -14139,7 +14139,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
           /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: () => document.getElementById("memory-entry-" + encodeURIComponent(entry.replacedBy))?.scrollIntoView({ block: "center" }), children: entry.replacedBy })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-mem-tools", children: entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: onRestore, children: "\u0631\u062C\u0651\u0639\u0647" }) : /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(import_jsx_runtime32.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "sl-mem-tools", children: entry.tags.includes("\u0630\u0627\u0643\u0631\u0629 \u0633\u0644\u0645\u0649") && !entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", { className: "sl-tag is-quiet", children: "\u0628\u062A\u062A\u062D\u062F\u062B \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627 \u0643\u0644 \u064A\u0648\u0645 \xB7 \u0644\u0644\u0642\u0631\u0627\u0621\u0629 \u0628\u0633" }) : entry.deleted ? /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: onRestore, children: "\u0631\u062C\u0651\u0639\u0647" }) : /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(import_jsx_runtime32.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { type: "button", className: "sl-icon-btn", onClick: onEdit, children: "\u0639\u062F\u0651\u0644" }),
         /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("button", { type: "button", className: "sl-icon-btn", onClick: onPin, "aria-pressed": entry.pinned, children: [
           /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(PinIcon, { filled: entry.pinned }),
@@ -15708,7 +15708,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
         const list = boardsRef.current.map((item) => item.id === board.id ? board : item);
-        void saveBoards(request, list).then(() => setStatus("\u0627\u062A\u062D\u0641\u0638")).catch((problem) => {
+        void saveBoards(request, list).then(() => setStatus("\u0627\u062A\u062D\u0641\u0638 " + (/* @__PURE__ */ new Date()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }))).catch((problem) => {
           setStatus("");
           setError(problem.message);
         });
@@ -16903,9 +16903,6 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
         setBusy(false);
       }
     }, [session, request]);
-    (0, import_react45.useEffect)(() => {
-      if (session) void search("\u0627\u0644\u0635\u0644\u0627\u0629");
-    }, [session, search]);
     const open = async (hit) => {
       setSelected(hit);
       setBacklinks([]);
@@ -17753,7 +17750,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "sl-form-row", children: [
         /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("label", { className: "sl-field", children: [
           /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: "\u0627\u0644\u0645\u0628\u0644\u063A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("input", { inputMode: "decimal", dir: "ltr", value: amount, onChange: (event) => setAmount(event.currentTarget.value), placeholder: String(remaining) })
+          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("input", { inputMode: "decimal", dir: "ltr", value: amount, onChange: (event) => setAmount(event.currentTarget.value), placeholder: "\u0627\u0643\u062A\u0628 \u0627\u0644\u0645\u0628\u0644\u063A", autoComplete: "off" })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("label", { className: "sl-field", children: [
           /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u062F\u0641\u0639" }),
