@@ -17335,6 +17335,22 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
   var BUCKET2 = "board-images";
   var MAX_BYTES = 200 * 1024;
   var ALLOWED = ["image/png", "image/jpeg", "image/webp"];
+  var ocrLoader = null;
+  function loadOcr() {
+    if (typeof window === "undefined") return Promise.reject(new Error("\u0645\u0641\u064A\u0634 \u0645\u062A\u0635\u0641\u062D."));
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (!ocrLoader) {
+      ocrLoader = new Promise((ok, no2) => {
+        const script = document.createElement("script");
+        script.src = "./ocr/tesseract.min.js";
+        script.async = true;
+        script.onload = () => window.Tesseract ? ok(window.Tesseract) : no2(new Error("\u0645\u062D\u0631\u0643 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0645\u0627 \u0627\u062A\u062D\u0645\u0644\u0634."));
+        script.onerror = () => no2(new Error("\u0645\u062D\u0631\u0643 \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0645\u0627 \u0627\u062A\u062D\u0645\u0644\u0634."));
+        document.head.appendChild(script);
+      });
+    }
+    return ocrLoader;
+  }
   function AttachmentsRoom() {
     const { session, request } = useAuth();
     const [rows, setRows] = (0, import_react49.useState)([]);
@@ -17345,6 +17361,7 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const [message, setMessage] = (0, import_react49.useState)("");
     const [problem, setProblem] = (0, import_react49.useState)("");
     const [busy, setBusy] = (0, import_react49.useState)(false);
+    const [ocrBusy, setOcrBusy] = (0, import_react49.useState)(false);
     const fileRef = (0, import_react49.useRef)(null);
     const load = (0, import_react49.useCallback)(async () => {
       if (!session) return;
@@ -17420,6 +17437,35 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       setMessage("\u0627\u062A\u062D\u0641\u0638 \u0627\u0644\u0646\u0635 \u0627\u0644\u0645\u0633\u062A\u062E\u0631\u062C\u060C \u0648\u0628\u0642\u0649 \u062F\u0627\u062E\u0644 \u0627\u0644\u0628\u062D\u062B.");
       await load();
     }).catch((error) => setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0646\u0635 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634."));
+    const readImage = () => run(async () => {
+      const row = rows.find((item) => item.id === target);
+      if (!row) {
+        setProblem("\u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u0645\u0631\u0641\u0642 \u0627\u0644\u0623\u0648\u0644.");
+        return;
+      }
+      setOcrBusy(true);
+      try {
+        const image = await request(`/storage/v1/object/${row.storage_path}`);
+        if (!image.ok) throw new Error(`\u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0627 \u0627\u062A\u0642\u0631\u062A\u0634 \u0645\u0646 \u0627\u0644\u0645\u062E\u0632\u0646 (${image.status}).`);
+        const blob = await image.blob();
+        const engine = await loadOcr();
+        const out = await engine.recognize(blob, "ara", {
+          workerPath: "./ocr/worker.min.js",
+          corePath: "./ocr/",
+          langPath: "./ocr/lang",
+          workerBlobURL: false
+        });
+        const clean = String(out && out.data ? out.data.text : "").replace(/[\u200e\u200f]/g, " ").replace(/\s*\n+\s*/g, " ").replace(/[ \t]+/g, " ").trim();
+        if (!clean) {
+          setProblem("\u0645\u0641\u064A\u0634 \u0646\u0635 \u0648\u0627\u0636\u062D \u0641\u064A \u0627\u0644\u0635\u0648\u0631\u0629 \u062F\u064A.");
+          return;
+        }
+        setText(clean);
+        setMessage("\u0627\u062A\u0642\u0631\u062A \u0627\u0644\u0635\u0648\u0631\u0629 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643. \u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0648\u0627\u0644\u0645\u0628\u0627\u0644\u063A \u0627\u0643\u062A\u0628\u0647\u0627 \u0628\u0625\u064A\u062F\u0643 \u0642\u0628\u0644 \u0627\u0644\u062D\u0641\u0638.");
+      } finally {
+        setOcrBusy(false);
+      }
+    }).catch((error) => setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0641\u0634\u0644\u062A."));
     const search = () => run(async () => {
       const response = await request("/rest/v1/rpc/search_attachments", { method: "POST", body: JSON.stringify({ p_q: query, p_limit: 20 }) });
       if (!response.ok) throw new Error(`\u0627\u0644\u0628\u062D\u062B \u0641\u0634\u0644 (${response.status}).`);
@@ -17471,7 +17517,11 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
             /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("input", { value: text, onChange: (event) => setText(event.currentTarget.value) })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "sl-form-actions", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "sl-btn is-primary", disabled: busy || !rows.length, onClick: saveText, children: "\u0627\u062D\u0641\u0638 \u0627\u0644\u0646\u0635" }) })
+        /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "sl-form-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "sl-btn", disabled: busy || ocrBusy || !rows.length, onClick: readImage, children: ocrBusy ? "\u0628\u064A\u0642\u0631\u0627\u2026" : "\u0627\u0642\u0631\u0623 \u0627\u0644\u0635\u0648\u0631\u0629" }),
+          /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("button", { type: "button", className: "sl-btn is-primary", disabled: busy || !rows.length, onClick: saveText, children: "\u0627\u062D\u0641\u0638 \u0627\u0644\u0646\u0635" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "sl-muted", children: "\u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0628\u062A\u062D\u0635\u0644 \u062C\u0648\u0651\u0647 \u062C\u0647\u0627\u0632\u0643\u060C \u0648\u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0627 \u0628\u062A\u0637\u0644\u0639\u0634 \u0645\u0646\u0647. \u0627\u0644\u0643\u0644\u0627\u0645 \u0627\u0644\u0639\u0631\u0628\u064A \u0628\u064A\u062A\u0642\u0631\u0627 \u0635\u062D\u060C \u0648\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0628\u062A\u0637\u0644\u0639 \u0625\u0646\u062C\u0644\u064A\u0632\u064A \u2014 \u0631\u0627\u062C\u0639 \u0623\u064A \u0631\u0642\u0645 \u0628\u0625\u064A\u062F\u0643\u060C \u0648\u0627\u0644\u0645\u0628\u0627\u0644\u063A \u0645\u0627 \u0628\u062A\u062A\u0643\u062A\u0628\u0634 \u0644\u0648\u062D\u062F\u0647\u0627." })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "sl-block", id: "attach-search", children: [
         /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "sl-block-head", children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("h3", { children: "\u0628\u062D\u062B \u0641\u064A \u0627\u0644\u0645\u0631\u0641\u0642\u0627\u062A" }) }),
