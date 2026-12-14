@@ -18002,6 +18002,8 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const [start, setStart] = (0, import_react50.useState)((/* @__PURE__ */ new Date()).toISOString().slice(0, 7) + "-01");
     const [pot, setPot] = (0, import_react50.useState)("");
     const [potAmount, setPotAmount] = (0, import_react50.useState)("");
+    const [potName, setPotName] = (0, import_react50.useState)("");
+    const [potTarget, setPotTarget] = (0, import_react50.useState)("");
     const [problem, setProblem] = (0, import_react50.useState)("");
     if (!dashboard) return null;
     const open = accounts.filter((account) => !account.archived && account.direction === "owe" && !account.closed && account.amount > 0);
@@ -18014,6 +18016,27 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       }
       setProblem("");
       void savePlan(pick, value, start, "").then(() => setMonthly("")).catch((error) => setProblem(error instanceof Error ? error.message : "\u0627\u0644\u062E\u0637\u0629 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u062A\u0634."));
+    };
+    const createPot = async () => {
+      const name = potName.trim();
+      if (!name) {
+        setProblem("\u0627\u0643\u062A\u0628 \u0627\u0633\u0645 \u0627\u0644\u0635\u0646\u062F\u0648\u0642.");
+        return;
+      }
+      const target2 = Number(String(potTarget).replace(/[^\d.]/g, ""));
+      setProblem("");
+      try {
+        const response = await request("/rest/v1/savings_pot", {
+          method: "POST",
+          body: JSON.stringify({ id: `pot-${Date.now()}`, name, target: Number.isFinite(target2) && target2 > 0 ? target2 : null })
+        });
+        if (!response.ok) throw new Error(`\u0627\u0644\u0635\u0646\u062F\u0648\u0642 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634 (${response.status}).`);
+        setPotName("");
+        setPotTarget("");
+        await loadDashboard(0);
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : "\u0627\u0644\u0635\u0646\u062F\u0648\u0642 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u0634.");
+      }
     };
     const chosenPot = dashboard.pots.some((row) => row.id === pot) ? pot : dashboard.pots[0]?.id || "";
     const add = (direction) => {
@@ -18112,7 +18135,23 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
       /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "sl-form-actions", children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("button", { type: "button", className: "sl-btn", onClick: () => {
         void loadDashboard(Number(extra) || 0).catch(() => setProblem("\u0627\u0644\u0645\u062D\u0627\u0643\u0627\u0629 \u0645\u0627 \u0627\u0634\u062A\u063A\u0644\u062A\u0634."));
       }, children: "\u0627\u062D\u0633\u0628 \u0643\u062F\u0647" }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "sl-block-head", children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("h3", { children: "\u0635\u0646\u0627\u062F\u064A\u0642 \u0627\u0644\u0627\u062F\u062E\u0627\u0631" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "sl-block-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("h3", { children: "\u0635\u0646\u0627\u062F\u064A\u0642 \u0627\u0644\u0627\u062F\u062E\u0627\u0631" }),
+        /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { className: "sl-muted", children: "\u0635\u0646\u062F\u0648\u0642 \u0628\u0627\u0633\u0645 \u0648\u0645\u0628\u0644\u063A \u0645\u0633\u062A\u0647\u062F\u0641\u060C \u0648\u0627\u0644\u0631\u0635\u064A\u062F \u0628\u064A\u062A\u062D\u0633\u0628 \u0645\u0646 \u062D\u0631\u0643\u0627\u062A\u0647" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "sl-form-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: "\u0635\u0646\u062F\u0648\u0642 \u062C\u062F\u064A\u062F" }),
+          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("input", { value: potName, onChange: (event) => setPotName(event.currentTarget.value), placeholder: "\u0645\u062B\u0627\u0644: \u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u062F\u0631\u0633\u0629" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("label", { className: "sl-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { children: "\u0627\u0644\u0645\u0628\u0644\u063A \u0627\u0644\u0645\u0633\u062A\u0647\u062F\u0641 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" }),
+          /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("input", { inputMode: "decimal", dir: "ltr", value: potTarget, onChange: (event) => setPotTarget(event.currentTarget.value) })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "sl-form-actions", children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("button", { type: "button", className: "sl-btn", disabled: busy, onClick: () => {
+        void createPot();
+      }, children: "\u0623\u0636\u0641 \u0635\u0646\u062F\u0648\u0642" }) }),
       dashboard.pots.length ? /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("ul", { className: "sl-pots", children: dashboard.pots.map((row) => /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("li", { className: "sl-pot", children: [
         /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("span", { className: "sl-pot-name", children: row.name }),
         /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("span", { className: "sl-pot-balance", children: [
