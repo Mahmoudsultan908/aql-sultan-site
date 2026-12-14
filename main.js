@@ -14393,6 +14393,32 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     const [confirmId, setConfirmId] = (0, import_react36.useState)(null);
     const [paste, setPaste] = (0, import_react36.useState)("");
     const [toast, setToast] = (0, import_react36.useState)("");
+    const { request: pullRequest } = useAuth();
+    (0, import_react36.useEffect)(() => {
+      let active = true;
+      const run = async () => {
+        try {
+          const remote = await pullRemote(pullRequest);
+          if (!active) return;
+          const merged = mergeEntries(readLocalMemory(), remote);
+          setEntries(merged);
+          setLastSync((/* @__PURE__ */ new Date()).toISOString());
+          try {
+            localStorage.setItem("aql.memory.autopull", "ok:" + remote.length);
+          } catch {
+          }
+        } catch (error) {
+          try {
+            localStorage.setItem("aql.memory.autopull", "fail:" + String(error instanceof Error ? error.message : error).slice(0, 60));
+          } catch {
+          }
+        }
+      };
+      void run();
+      return () => {
+        active = false;
+      };
+    }, [pullRequest, setEntries, setLastSync]);
     (0, import_react36.useEffect)(() => {
       if (!toast) return;
       const timer = setTimeout(() => setToast(""), 3200);
