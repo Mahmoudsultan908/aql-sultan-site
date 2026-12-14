@@ -18588,6 +18588,35 @@ ${warning2}
       ] })
     ] });
   }
+  function useServerPending() {
+    const { request } = useAuth();
+    const [count, setCount] = (0, import_react50.useState)(0);
+    (0, import_react50.useEffect)(() => {
+      let alive = true;
+      const load = async () => {
+        try {
+          const [mem, room] = await Promise.all([
+            request("/rest/v1/memory_approval?select=id&decision=eq.pending"),
+            request("/rest/v1/room_approval?select=id&decision=eq.pending")
+          ]);
+          const a = mem.ok ? (await mem.json()).length : 0;
+          const b = room.ok ? (await room.json()).length : 0;
+          if (alive) setCount(a + b);
+        } catch {
+          if (alive) setCount(0);
+        }
+      };
+      void load();
+      const timer = window.setInterval(() => {
+        void load();
+      }, 6e4);
+      return () => {
+        alive = false;
+        window.clearInterval(timer);
+      };
+    }, [request]);
+    return count;
+  }
   function DashboardIcon({ name }) {
     const paths = {
       door: "M4 20h16M7 20V5l10-2v17m-3-8h.01",
@@ -18603,7 +18632,8 @@ ${warning2}
   var notConnected = "\u0645\u0641\u064A\u0634 \u0645\u0635\u062F\u0631 \u0645\u062A\u0648\u0635\u0651\u0644";
   function Dashboard({ rooms: rooms2 }) {
     const { log, source } = useDebts();
-    const { pending } = useApprovals();
+    const serverPending = useServerPending();
+    const pending = { length: serverPending };
     const [panel, setPanel] = (0, import_react50.useState)(null);
     const [query, setQuery] = (0, import_react50.useState)("");
     const searchRef = import_react50.default.useRef(null);
@@ -18832,7 +18862,8 @@ ${warning2}
   }
   function Shell({ isolated = false, backup }) {
     const path = usePath();
-    const { pending } = useApprovals();
+    const serverPending = useServerPending();
+    const pending = { length: serverPending };
     const { byRoom, error } = useRoomEntries();
     const roomList = (0, import_react50.useMemo)(() => roomsFor(byRoom, error), [byRoom, error]);
     const page = (() => {
