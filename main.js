@@ -12899,8 +12899,23 @@ Please change the parent <Route path="${parentPath}"> to <Route path="${parentPa
     if (trimmed.startsWith("{")) {
       try {
         const o = JSON.parse(trimmed);
-        const parts = [o.note, o.body, o.title, o.status ? `\u0627\u0644\u062D\u0627\u0644\u0629: ${String(o.status)}` : ""].filter((v) => typeof v === "string" && v.trim());
-        if (parts.length) t = parts.join(" \xB7 ");
+        const money2 = { expense: "\u0645\u0635\u0631\u0648\u0641", income: "\u062F\u062E\u0644", transfer: "\u062A\u062D\u0648\u064A\u0644" };
+        if (typeof o.amount === "number" && (o.kind || o.category)) {
+          const parts = [money2[String(o.kind)] || String(o.kind || ""), String(o.amount), o.category, o.date].filter((v) => v !== void 0 && v !== null && String(v).trim() !== "").map(String);
+          t = parts.join(" \xB7 ");
+        } else {
+          const skip = /^(id|_id|.*_at|created|updated|rev|device|device_id|pinned|deleted|important|confidence|source|source_date|tags)$/;
+          const parts = [];
+          for (const [key, value] of Object.entries(o)) {
+            if (skip.test(key) || value === null || value === void 0 || value === "" || typeof value === "object" || typeof value === "boolean") continue;
+            if (key === "status" && typeof value === "string") {
+              parts.push("\u0627\u0644\u062D\u0627\u0644\u0629: " + value);
+              continue;
+            }
+            parts.push(String(value));
+          }
+          if (parts.length) t = parts.join(" \xB7 ");
+        }
       } catch {
       }
     }
